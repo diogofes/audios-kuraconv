@@ -27,6 +27,12 @@ const FOTOS = process.env.FOTOS || '/tmp/fotos';
 
   await foto('capa');
   await g.click('#bComecar'); await g.waitForTimeout(1200); await foto('abertura');
+  const tocando = () => g.evaluate(() => { const d = document.querySelector('#dlg'), v = d.querySelector('video'); return d.classList.contains('filme') && v.currentTime > 0.3 && !v.paused && v.readyState >= 2; });
+  ok(await tocando(), 'cena do filme tocando na abertura');
+  for (let i = 0; i < 30 && (await g.evaluate(() => window.JOGO_CENA)) !== 'v62-01'; i++) { await g.click('#dlg', { position: { x: 40, y: 40 }, force: true }).catch(() => {}); await g.waitForTimeout(400); }
+  await g.waitForTimeout(1500); await foto('cena_vo');
+  ok(await tocando(), 'cena do Vô tocando'); ok((await g.textContent('#dlg .t')) === 'De onde veio isso?' && (await g.textContent('#dlg .en')) === 'Where did it come from?', 'legenda PT e fala EN');
+  await g.waitForTimeout(4500); ok(await g.evaluate(() => window.JOGO_CENA !== 'v62-01'), 'cena termina e o diálogo segue sozinho');
   await ate(1); await g.waitForTimeout(900); await foto('chegada'); await ate(2);
   await g.waitForTimeout(1500); await foto('fachada'); await passaDlg(); await g.waitForTimeout(2500); await foto('porta');
   ok(await ate(3), 'entrou na loja');

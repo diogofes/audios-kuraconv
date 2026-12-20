@@ -40,13 +40,17 @@
 - Khamis, o mergulhador e o cliente são inventados. O código da corda foi simplificado para "puxão forte".
 
 ## Testado
-`src/robo2.js` joga do começo ao fim com mouse de verdade na lanterna, na gaveta, no cartão da ficha, na lupa, no prendedor, no puxão, no nó, na régua e no desenho. Telas: 1920×837, 1366×600, tablet 820×1180, celular 390×844 em pé e deitado.
+`src/robo2.js` joga do começo ao fim com mouse de verdade na lanterna, na gaveta, no cartão da ficha, na lupa, no prendedor, no puxão, no nó, na régua e no desenho. Telas: 1920×837, 1366×600, tablet 820×1180, celular 390×844 em pé e deitado. Também confere que a cena do filme toca, que a legenda PT e a fala EN aparecem e que a cena acaba sozinha.
+
+## Cenas do filme (v2.1)
+As falas agora são as cenas do próprio filme, em inglês, com legenda em português e a fala original embaixo. 40 dos 48 clipes do Held Breath (baixados do Higgsfield, `gen/clipes/lista.txt`) entram no jogo; a transcrição de cada um veio da análise de vídeo do Higgsfield e foi conferida com os prompts. Enquanto a cena toca, a música abaixa; tocar na tela pula a cena; quando a cena acaba, o diálogo segue sozinho. Onde o filme não tem a fala (instruções do jogo, a ficha), continua o texto com a voz do aparelho.
+Ficaram de fora as cenas que contradizem o jogo: no filme a Cora fica na loja, no jogo ela viaja junto (K01, K15), e algumas repetidas (V69-62, V70-129, V70-143, V74-66, K11).
+Clipes comprimidos em `build/vid/` (854×480, H.264, 11 MB). Arquivo único: 22 MB.
 
 ## Ainda falta
-1. **Cenas do filme no lugar das falas (em inglês, com legenda).** Esperando o vídeo do Held Breath: o do Drive tem 20 MB e o conector só baixa até 10 MB.
-2. Vozes: enquanto o filme não entra, fala a voz do aparelho.
-3. Rosto do mergulhador varia entre imagens.
-4. Revisor nativo para termos árabes.
+1. Rosto do mergulhador varia entre imagens.
+2. Revisor nativo para termos árabes.
+3. Tempos das legendas com duas falas no mesmo clipe (tâmaras, "já comeu tâmara?") foram medidos no olho: conferir.
 
 ## Refazer
 ```

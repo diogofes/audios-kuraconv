@@ -83,7 +83,14 @@ button{font:inherit;cursor:pointer}
 #dlg.semrt .rt{display:none}
 #dlg.narra .tx{background:none;border:0;backdrop-filter:none;text-align:center}
 #dlg.narra .t{font-family:Caveat;font-size:34px;text-shadow:0 2px 12px #000}
-#dlg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#dlg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none;background:#000}
+#dlg.filme{background:#000!important}#dlg.filme video{display:block}#dlg.filme .bg,#dlg.filme .rt,#dlg.filme .bar,#dlg.filme>img{display:none!important}
+#dlg.filme .cx{width:min(1100px,94vw)}#dlg.filme .tx{background:none;border:0;backdrop-filter:none;text-align:center;min-height:0;padding:0 8px}
+#dlg.filme .q{font-size:clamp(20px,1.8vw,32px);text-shadow:0 2px 6px #000}
+#dlg.filme .t{font-size:clamp(21px,2.4vw,42px);font-weight:700;text-shadow:0 2px 6px #000,0 0 3px #000,0 0 14px #000}
+#dlg .en{display:none;font-size:clamp(14px,1.25vw,21px);font-style:italic;opacity:.78;margin-top:3px;text-shadow:0 1px 4px #000}
+#dlg.filme .en{display:block}#dlg.filme.mudo .tx{display:none}
+@media (orientation:portrait){#dlg video{object-fit:contain}}
 /* capitulo */
 #cartao{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
 #cartao.vis{display:flex;animation:fade 3s ease-in-out forwards}
@@ -187,7 +194,7 @@ button{font:inherit;cursor:pointer}
 <div id="balao"><img alt=""><span></span></div>
 <div id="ferr"></div>
 
-<div id="dlg"><div class="bg"></div><div class="bar bt"></div><div class="bar bb"></div><div class="cx"><div class="rt"><img alt=""></div><div class="tx"><div class="q"></div><div class="t"></div></div></div><div class="seg">TOQUE PARA SEGUIR ▸</div></div>
+<div id="dlg"><div class="bg"></div><div class="bar bt"></div><div class="bar bb"></div><div class="cx"><div class="rt"><img alt=""></div><div class="tx"><div class="q"></div><div class="t"></div><div class="en"></div></div></div><div class="seg">TOQUE PARA SEGUIR ▸</div><video playsinline preload="auto"></video></div>
 
 <aside id="ficha" aria-label="Ficha do objeto"><header><b>FICHA DO OBJETO Nº 117</b><span>Antiquário do Vô</span><button class="x" aria-label="Fechar">×</button></header><div class="lin"></div><div class="carimbao">CASO RESOLVIDO</div></aside>
 
@@ -210,7 +217,9 @@ button{font:inherit;cursor:pointer}
 
 <script>
 "use strict";
-const IMG = __IMAGENS__, SND = __SONS__, ALVOS = __ALVOS__;
+const IMG = __IMAGENS__, SND = __SONS__, ALVOS = __ALVOS__, VID = __VIDEOS__;
+/* cenas do filme: no arquivo unico vem em base64; vira blob para o Safari tocar */
+for(const k in VID) if(VID[k].startsWith("data:")) fetch(VID[k]).then(r=>r.blob()).then(b=>{ VID[k]=URL.createObjectURL(b); }).catch(()=>{});
 const $ = (s, e=document) => e.querySelector(s), $$ = (s, e=document) => [...e.querySelectorAll(s)];
 const espera = ms => new Promise(r => setTimeout(r, ms));
 const calmo = matchMedia("(prefers-reduced-motion:reduce)").matches;
@@ -341,10 +350,10 @@ function solta(e){ const p=ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if(!
 toq.addEventListener("pointerup", solta); toq.addEventListener("pointercancel", e=>{ ptrs.delete(e.pointerId); gesto=null; });
 toq.addEventListener("wheel", e => { e.preventDefault(); V.z*= e.deltaY<0?1.12:1/1.12; GL.prende(); }, {passive:false});
 addEventListener("deviceorientation", e => { if(e.gamma==null) return; GL.ponteiro=true; V.parAlvo=[Math.max(-1,Math.min(1,e.gamma/30))*-.02, Math.max(-1,Math.min(1,(e.beta-45)/30))*-.012]; });
-let audioDestravado=false; function audioOk(){ if(audioDestravado) return; audioDestravado=true; if(musAtual && somOn) musAtual.a.play().then(()=>desliza(musAtual.a,musAtual.vol,1200)).catch(()=>{}); if(amb && somOn) amb.play().catch(()=>{}); }
+let audioDestravado=false; function audioOk(){ liberaFilme(); if(audioDestravado) return; audioDestravado=true; if(musAtual && somOn) musAtual.a.play().then(()=>desliza(musAtual.a,musAtual.vol,1200)).catch(()=>{}); if(amb && somOn) amb.play().catch(()=>{}); }
 
 /* ================= INTERFACE ================= */
-const NOME = {zeca:"Zeca", bento:"Bento", cora:"Cora", vo:"Vô Aurélio", cliente:"O cliente", khamis:"Khamis", mergulhador:"O mergulhador", tripulante:"Tripulante", velho:"Marinheiro velho", cozinheiro:"Cozinheiro", capitao:"O capitão", narrador:""};
+const NOME = {zeca:"Zeca", bento:"Bento", cora:"Cora", vo:"Vô Aurélio", cliente:"O cliente", khamis:"Khamis", mergulhador:"O mergulhador", tripulante:"Tripulante", velho:"Marinheiro velho", cozinheiro:"Cozinheiro", capitao:"O capitão", narrador:"", dom:"Dom", cena:""};
 const RET = {zeca:"r_zeca", bento:"r_bento", cora:"r_cora", vo:"r_vo", cliente:"r_cliente", khamis:"r_khamis", mergulhador:"r_mergulhador", dom:"r_dom"};
 function capitulo(n, t){ $("#cap").innerHTML = n ? `<small>${n}</small>${t}` : t; }
 let tMis=null; function missao(t){ const m=$("#missao"); m.textContent=t||""; m.classList.remove("mini"); clearTimeout(tMis); if(t) tMis=setTimeout(()=>m.classList.add("mini"),7000); }
@@ -355,9 +364,22 @@ const escuro = async on => { $("#escuro").classList.toggle("vis", on); await esp
 async function clarao(){ sfx("x_portal",.9); $("#branco").classList.add("vis"); await espera(900); $("#branco").classList.remove("vis"); }
 
 /* dialogo: falas [quem, texto] ; quem "narrador" = texto grande sem retrato */
-function dialogo(bg, falas){ return new Promise(res => { const d=$("#dlg"); d.classList.add("vis"); $(".bg",d).style.backgroundImage = bg?`url(${IMG[bg]})`:"none"; d.style.background = bg?"#000":"#0006"; $$(".bar",d).forEach(b=>b.style.display=bg?"":"none"); let i=0, tw=null;
-  const mostra = () => { const [q,t]=falas[i]; d.classList.toggle("narra", q==="narrador"); d.classList.toggle("semrt", !RET[q]); $(".rt img",d).src=IMG[RET[q]]||""; $(".q",d).textContent=NOME[q]||""; const el=$(".t",d); el.textContent=""; let k=0; clearInterval(tw); tw=setInterval(()=>{ k+=2; el.textContent=t.slice(0,k); if(k>=t.length) clearInterval(tw); }, calmo?1:18); el.dataset.full=t; fala(t,q); };
-  d.onclick = () => { audioOk(); const el=$(".t",d); if(el.textContent.length<el.dataset.full.length){ clearInterval(tw); el.textContent=el.dataset.full; return; } i++; if(i>=falas.length){ clearInterval(tw); d.onclick=null; d.classList.remove("vis"); cala(); res(); } else mostra(); };
+let filmeLiberado=false;
+function liberaFilme(){ if(filmeLiberado) return; filmeLiberado=true; const v=$("#dlg video"); const k=Object.keys(VID)[0]; if(!k) return; const s=VID[k]; v.src=s; v.muted=true; const p=v.play(); if(p) p.then(()=>{ if(v.src===s && !$("#dlg").classList.contains("filme")) v.pause(); v.muted=!somOn; }).catch(()=>{ v.muted=!somOn; }); }
+function abaixa(on){ const a=musAtual&&musAtual.a; if(a) desliza(a, on?.06:musAtual.vol, 500); if(amb) desliza(amb, on?.04:.3, 500); }
+function dialogo(bg, falas){ return new Promise(res => { const d=$("#dlg"), vid=$("video",d); d.classList.add("vis"); $(".bg",d).style.backgroundImage = bg?`url(${IMG[bg]})`:"none"; d.style.background = bg?"#000":"#0006"; $$(".bar",d).forEach(b=>b.style.display=bg?"":"none"); let i=0, tw=null, emFilme=false;
+  const legenda = (q,t,en) => { $(".q",d).textContent=NOME[q]||""; $(".t",d).textContent=t||""; $(".t",d).dataset.full=t||""; $(".en",d).textContent=en||""; d.classList.toggle("mudo", !t); };
+  const paraFilme = () => { vid.onended=vid.ontimeupdate=vid.onerror=null; vid.pause(); if(emFilme){ emFilme=false; d.classList.remove("filme","mudo"); abaixa(false); } $(".seg",d).textContent="TOQUE PARA SEGUIR ▸"; };
+  const texto = (q,t) => { d.classList.toggle("narra", q==="narrador"); d.classList.toggle("semrt", !RET[q]); $(".rt img",d).src=IMG[RET[q]]||""; $(".q",d).textContent=NOME[q]||""; $(".en",d).textContent=""; const el=$(".t",d); el.textContent=""; let k=0; clearInterval(tw); tw=setInterval(()=>{ k+=2; el.textContent=t.slice(0,k); if(k>=t.length) clearInterval(tw); }, calmo?1:18); el.dataset.full=t; fala(t,q); };
+  const mostra = () => { const [q,t,o]=falas[i]; clearInterval(tw);
+    if(o && o.v && VID[o.v]){ cala(); if(!emFilme){ emFilme=true; abaixa(true); } d.classList.add("filme"); d.classList.remove("narra"); $(".seg",d).textContent="TOQUE PARA PULAR ▸";
+      const ls=o.l||[[0,q,t,o.en]]; let ult=-1; const poe=s=>{ let j=0; ls.forEach((l,n)=>{ if(s>=l[0]) j=n; }); if(j!==ult){ ult=j; legenda(ls[j][1],ls[j][2],ls[j][3]); } }; poe(0);
+      vid.onended=()=>avanca(); vid.ontimeupdate=()=>poe(vid.currentTime); vid.onerror=()=>{ paraFilme(); if(t) texto(q,t); else avanca(); };
+      vid.src=VID[o.v]; vid.muted=!somOn; try{ vid.currentTime=0; }catch(e){} const p=vid.play(); if(p) p.catch(()=>{ vid.muted=true; vid.play().catch(()=>{ vid.onerror&&vid.onerror(); }); });
+      window.JOGO_CENA = o.v; return; }
+    paraFilme(); window.JOGO_CENA=null; if(!t){ avanca(); return; } texto(q,t); };
+  const avanca = () => { i++; if(i>=falas.length){ clearInterval(tw); paraFilme(); d.onclick=null; d.classList.remove("vis"); cala(); window.JOGO_CENA=null; res(); } else mostra(); };
+  d.onclick = () => { audioOk(); if(emFilme){ avanca(); return; } const el=$(".t",d); if(el.textContent.length<el.dataset.full.length){ clearInterval(tw); el.textContent=el.dataset.full; return; } avanca(); };
   mostra(); }); }
 
 /* ================= FICHA DO OBJETO ================= */
@@ -421,12 +443,12 @@ function procura({sala, itens, extras={}, falas={}, errado, dicaQuem="cora", pre
 
 /* --- abertura fria --- */
 async function abertura(){ GL.V.fade=0; await espera(400); sfx("x_sussurro",.9);
-  await dialogo(null, [["narrador","“Guarda pra mim… até o verão.”"]]);
+  await dialogo(null, [["cena","",{v:"b2v4-mergulhador_olha_zeca"}],["narrador","“Guarda pra mim… até o verão.”"]]);
   await cartao("UM EPISÓDIO DE GUARDADOS", "O caso do objeto de madeira"); }
 
 /* --- chegada: o objeto e a ficha --- */
 async function chegada(){ musica("m_loja",.35); capitulo("CAPÍTULO 1","A caixinha");
-  await dialogo("chegada", [["cliente","Boa tarde. Isso vale alguma coisa?"],["cliente","Era do meu avô, Khamis, lá de Dubai. Lá em casa a gente guarda tudo… mas perdeu a história."],["vo","Aqui toda coisa guardada ganha uma ficha, como num museu: do que é feita, para que servia, de quem era."],["vo","Mas não hoje. Vou trancar na gaveta até amanhã. E ninguém mexe. Ouviu, Zeca?"],["zeca","Eu não vou mexer em nada!"]]);
+  await dialogo("chegada", [["cena","",{v:"v69-06"}],["cliente","Boa tarde. Isso vale alguma coisa?"],["vo","De onde veio isso?",{v:"v62-01",en:"Where did it come from?"}],["cliente","Era do meu avô, Khamis, lá de Dubai."],["bento","Dubai?",{v:"v62-04",en:"Dubai?"}],["cliente","Lá em casa a gente guarda tudo… mas perdeu a história."],["vo","Interessante.",{v:"v65-02",en:"Interesting."}],["vo","Aqui toda coisa guardada ganha uma ficha, como num museu: do que é feita, para que servia, de quem era."],["vo","Mas não hoje. Vou trancar na gaveta até amanhã. E ninguém mexe. Ouviu, Zeca?"],["zeca","Eu não vou mexer em nada!"],["cena","",{v:"v62-05"}]]);
   await anota("onde", "Veio de Dubai, do avô do cliente", {estado:"hip"});
   await anota("dono", "Do Khamis, avô do cliente?", {estado:"hip"}); }
 
@@ -470,7 +492,7 @@ const ICO = {
   lupa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20"/></svg>' };
 async function objeto(){ capitulo("CAPÍTULO 1","Investigar o objeto"); lanterna(false);
   await GL.mostra({img:"close", dep:"p_y", noite:0, z:1}); V.fade=0; await GL.anima({fade:1},700);
-  await dialogo(null, [["zeca","É só um prendedor de roupa?"],["bento","Não sei. Quem investiga não adivinha: observa."],["cora","Usa os sentidos. Toca, cheira, e olha de pertinho com a lupa."]]);
+  await dialogo(null, [["zeca","Por que guardaram você?",{v:"v62-06",en:"Why did they keep you?"}],["zeca","É só um prendedor de roupa?"],["bento","Não sei. Quem investiga não adivinha: observa."],["cora","Usa os sentidos. Toca, cheira, e olha de pertinho com a lupa."]]);
   await anota("uso","Prendedor de roupa?",{estado:"hip"});
   const fer=$("#ferr"); fer.innerHTML = [["mao","TOCAR"],["nariz","CHEIRAR"],["lupa","LUPA"]].map(([k,t])=>`<button data-f="${k}">${ICO[k]}${t}</button>`).join(""); fer.classList.add("vis");
   missao("Escolhe um sentido e toca no objeto.");
@@ -499,7 +521,7 @@ async function objeto(){ capitulo("CAPÍTULO 1","Investigar o objeto"); lanterna
     const pinta = k => { cx2.width=innerWidth; cx2.height=innerHeight; const [x,y]=GL.uv2px(.5,.42); const gr=g.createRadialGradient(x,y,10,x,y,Math.max(innerWidth,innerHeight)*.7*k+40); gr.addColorStop(0,`rgba(255,200,110,${.85*k})`); gr.addColorStop(1,"rgba(255,200,110,0)"); g.fillStyle=gr; g.fillRect(0,0,innerWidth,innerHeight); };
     especial = { down:e=>{ t0=performance.now(); sfx("x_coracao",.5); const f=t=>{ const k=(t-t0)/2600; pinta(Math.min(1,k)); if(k>=1){ especial=null; g.clearRect(0,0,innerWidth,innerHeight); res(); } else raf=requestAnimationFrame(f); }; raf=requestAnimationFrame(f); }, move:()=>{}, up:()=>{ if(especial){ cancelAnimationFrame(raf); g.clearRect(0,0,innerWidth,innerHeight); balao("cora","Não solta! Segura mais um pouco.",2200); } } };
     window.JOGO_SEGURA = () => { especial=null; res(); }; });
-  missao(""); await clarao(); }
+  missao(""); await dialogo(null, [["cena","",{v:"v74-37"}],["cena","",{v:"v77-k02"}]]); await clarao(); }
 
 /* --- o barco: interrogar a tripulacao --- */
 const TRIP = [
@@ -513,7 +535,7 @@ const TRIP = [
   {r:N(1075,215,1195,410), q:"mergulhador", t:"Eu mergulho. E o meu parceiro segura a minha corda."} ];
 async function barco(){ capitulo("CAPÍTULO 2","O barco das pérolas"); ambiente("x_ondas",.35); musica("m_barco",.35);
   await GL.mostra({img:"sala2_conves", dep:"p_sala2_conves", z:1.25}); V.fade=0; GL.anima({fade:1},900); await GL.anima({z:1},2200);
-  await dialogo(null, [["bento","Gente… isso aqui não é mais a loja."],["bento","Olha a apostila: Dubai vivia de pérolas antes do petróleo. É um barco de pérolas!"],["cora","O cliente disse que o objeto era do avô dele, Khamis. Vamos interrogar a tripulação."]]);
+  await dialogo(null, [["cena","",{v:"v77-k03"}],["bento","Gente… isso aqui não é mais a loja.",{v:"v77-k04",en:"Guys, this isn't the shop anymore."}],["dom","Cheiro de… cem anos atrás!",{v:"v69-56",en:"Smells like... a hundred years ago!"}],["bento","Olha a apostila: Dubai vivia de pérolas antes do petróleo. É um barco de pérolas!"],["cora","O cliente disse que o objeto era do avô dele, Khamis. Vamos interrogar a tripulação."]]);
   missao("Toca nas pessoas para perguntar. Quem é o Khamis?");
   $("#lista").innerHTML = `<div class="pista"><img src="${IMG.r_khamis}" alt="" style="border-radius:50%"><p>Quem é o Khamis? Pergunte à tripulação.</p></div>`;
   let ouvidas=0; let bal=null;
@@ -560,7 +582,7 @@ async function prova(){ capitulo("CAPÍTULO 2","A prova");
   await anota("dono","O mergulhador usava. O Khamis era o saib, o parceiro da corda.",{estado:"hip",risca:true,prova:"r_khamis"});
   await dialogo(null, [["khamis","Agora o nosso sinal. Quando o fôlego acaba, ele dá um puxão forte na corda. E eu puxo."],["khamis","Mostra pra mim: puxa a corda pra baixo, forte!"]]);
   await puxaoForte("Puxa a corda pra baixo, com força.", null);
-  await dialogo(null, [["khamis","Isso! Não esquece."],["khamis","Toma, come. É uma tâmara."],["zeca","É bala?"],["bento","É basicamente uma uva-passa."]]); }
+  await dialogo(null, [["khamis","Isso! Não esquece."],["khamis","Toma, come. É uma tâmara."],["zeca","É bala?",{v:"v77-k05",l:[[0,"zeca","É bala?","Is it candy?"],[1.9,"bento","É basicamente uma uva-passa.","It's basically a raisin."],[3.6,"khamis","Come.","Eat."]]}],["cena","",{v:"v77-k06"}]]); }
 
 /* gesto: puxao forte (arrastar pra baixo rapido) */
 function puxaoForte(msg, zona){ return new Promise(res => { missao(msg);
@@ -578,7 +600,7 @@ function puxaoForte(msg, zona){ return new Promise(res => { missao(msg);
 /* --- o fundo do mar: o tempo do folego --- */
 async function fundo(){ capitulo("CAPÍTULO 3","Um minuto lá embaixo"); ambiente("x_fundo",.4); musica("m_fundo",.35);
   await GL.mostra({img:"sala3_fundo", dep:"p_sala3_fundo", agua:1, z:1.2}); V.fade=0; GL.anima({fade:1},900); await GL.anima({z:1},1800);
-  await dialogo(null, [["cora","A gente tá vendo pelos olhos dele, lá no fundo."],["zeca","Quanto tempo ele aguenta sem respirar?"],["khamis","Mais ou menos um minuto. Ele treinou a vida inteira. Vocês não precisam tentar!"],["cora","Olha o relógio. As ostras parecem pedras: toca nelas."]]);
+  await dialogo(null, [["cena","",{v:"v74-64"}],["cora","A gente tá vendo pelos olhos dele, lá no fundo."],["zeca","Quanto tempo ele aguenta sem respirar?"],["khamis","Mais ou menos um minuto. Ele treinou a vida inteira. Vocês não precisam tentar!"],["cora","Olha o relógio. As ostras parecem pedras: toca nelas."]]);
   const OST = Object.keys(ALVOS.sala3).filter(k=>k.startsWith("ostra")); const PRECISA=5; const peg={}; let cesto=0, seg=0, subindo=false, melhor=0;
   $("#lista").innerHTML = `<div class="pista ok"><img src="${IMG.i_cesto}" alt=""><p>Cesto: <b id="cCesto">0</b> de ${PRECISA} ostras</p></div><div class="pista ok" style="background:#d9eef3"><img src="${IMG.r_mergulhador}" alt="" style="border-radius:50%"><p>Tempo sem respirar: <b id="cSeg">0</b> s</p></div><div class="extra"><img src="${IMG.i_perola}" alt=""><span id="cPer">${Object.keys(E.perolas).length}/3</span></div>`;
   const spr=document.createElement("img"); spr.src=IMG.s_nada; spr.style.transition="left 1.4s ease-in-out, top 1.4s ease-in-out"; presoNaCena(spr,.42,.36,.15);
@@ -617,7 +639,7 @@ async function no(){ capitulo("CAPÍTULO 4","O nó"); ambiente("x_fundo",.4); mu
     if(fase==="segue"&&alc===0){ const [sx,sy]=pts.find(p=>p[1]>40)||pts[2]; g.strokeStyle="#fff"; g.lineWidth=3; g.setLineDash([6,6]); g.beginPath(); g.arc(sx,sy,30,0,7); g.stroke(); g.setLineDash([]); }
     if(fase==="desenrola"){ g.strokeStyle="#fffc"; g.lineWidth=3; g.setLineDash([10,8]); g.beginPath(); g.arc(nx,ny,r*4,0,7); g.stroke(); g.setLineDash([]); g.fillStyle="#fff"; g.font="700 20px Baloo"; g.textAlign="center"; g.fillText("↻ "+Math.min(2,Math.floor(voltas))+" / 2", nx, ny-r*4.6); } };
   desenhaCv2 = desenha;
-  await dialogo(null, [["bento","Por que ele não sobe?"],["zeca","Puxa! Puxa!"],["cora","Para. Olha primeiro."]]);
+  await dialogo(null, [["cena","",{v:"v76-u1"}],["cena","",{v:"v76-u2"}],["zeca","Por que ele não sobe?",{v:"v77-k07",en:"Why isn't he coming up?"}],["bento","Puxa! Puxa!"],["cora","Para. Olha primeiro."],["bento","Deixa comigo.",{v:"v77-k08",en:"Leave it to me."}]]);
   missao("Segue a corda com o dedo, de cima até onde ela prendeu.");
   const bP=document.createElement("button"); bP.className="botao"; bP.textContent="PUXAR!"; Object.assign(bP.style,{position:"fixed",right:"16px",bottom:"calc(18px + env(safe-area-inset-bottom))",zIndex:25}); document.body.append(bP);
   bP.onclick = () => { if(fase==="solto") return; sfx("x_corda",.7); aperto=Math.min(3,aperto+1); balao("cora", fase==="segue"?"Para! Puxar sem olhar aperta o nó. Segue a corda com o dedo.":"Ainda não! Primeiro solta o nó com voltinhas.", 3200); };
@@ -628,27 +650,27 @@ async function no(){ capitulo("CAPÍTULO 4","O nó"); ambiente("x_fundo",.4); mu
       up:()=>{ ang=null; } };
     window.JOGO_NO = () => { especial=null; fase="solto"; res(); }; });
   bP.remove(); desenhaCv2=null; g.clearRect(0,0,innerWidth,innerHeight); spr.remove(); missao(""); sfx("x_acha");
-  balao("khamis","Solta! Dá corda pra ele!",2400); await espera(2200);
+  await dialogo(null, [["khamis","Solta! Dá corda pra ele!",{v:"v75-122",en:"Let go! Give him rope!"}],["bento","Agora puxa todo mundo!",{v:"v77-k09",en:"Pull, everyone!"}]]);
   // todo mundo puxa
   await new Promise(res => { const d=$("#dlg"); d.classList.add("vis"); d.classList.remove("narra"); d.classList.add("semrt"); d.style.background="#000"; $$(".bar",d).forEach(b=>b.style.display=""); const bg=$(".bg",d); bg.style.backgroundImage=`url(${IMG.puxa})`; bg.style.opacity=.3; $(".q",d).textContent="Khamis"; const t=$(".t",d); t.dataset.full=""; let f=0;
     const m=()=>{ t.innerHTML=`<b>Agora puxa todo mundo!</b> Toca rápido, muitas vezes!<div style="height:22px;background:#fff2;border-radius:11px;margin-top:10px;overflow:hidden"><div style="height:100%;width:${f}%;background:linear-gradient(90deg,#f2b65a,#ffd896)"></div></div>`; bg.style.opacity=.3+f/150; };
     m(); fala("Agora puxa todo mundo!","khamis"); const dec=setInterval(()=>{ f=Math.max(0,f-2); m(); },300);
     d.onclick=()=>{ audioOk(); sfx("x_corda",.5); f+=8; m(); if(f>=100){ clearInterval(dec); d.onclick=null; bg.style.opacity=1; sfx("x_respira",.9); setTimeout(()=>{ d.classList.remove("vis"); d.classList.remove("semrt"); res(); },1500); } };
     window.JOGO_PUXA = () => { f=99; d.onclick(); }; });
-  await dialogo("puxa", [["mergulhador","Respira…"],["khamis","Respira!"],["cora","Ele só sobe porque alguém lá em cima segurou firme."]]);
+  await dialogo("puxa", [["cena","",{v:"v76-u4"}],["cena","",{v:"v77-k10"}],["cena","",{v:"v70-132"}],["mergulhador","Respira…"],["khamis","Respira!"],["cora","Ele só sobe porque alguém lá em cima segurou firme."]]);
   await anota("dupla","Em dupla: o mergulhador desce, o saib segura a corda e puxa de volta",{estado:"ok",prova:"puxa"}); }
 
 /* --- amanhecer: a promessa --- */
 async function amanhecer(){ capitulo("CAPÍTULO 5","A promessa"); musica("m_fim",.4); ambiente("x_ondas",.25);
-  await dialogo("amanhecer", [["mergulhador","Você segurou firme, Khamis."],["mergulhador","Guarda isso pra mim… até o verão."],["khamis","Até o verão."],["zeca","É a voz do começo!"],["cora","Então não era do Khamis. Era do parceiro dele. O Khamis guardou pra ele."]]);
+  await dialogo("amanhecer", [["mergulhador","Você segurou firme, Khamis."],["mergulhador","Guarda isso pra mim… até o verão."],["khamis","Até o verão."],["cena","",{v:"v70-146"}],["zeca","É a voz do começo!"],["cora","Então não era do Khamis. Era do parceiro dele. O Khamis guardou pra ele."]]);
   await anota("dono","Do mergulhador, parceiro do Khamis. O Khamis guardou pra ele.",{estado:"ok",risca:true,prova:"amanhecer"});
   await anota("guardado","Uma promessa: “guarda pra mim até o verão”",{estado:"ok",prova:"amanhecer",extra:"E por que o pai do cliente guardou tantos anos? Ainda não sabemos."});
-  await clarao(); }
+  await dialogo(null, [["cena","",{v:"v77-k12"}],["cena","",{v:"v77-k13"}]]); await clarao(); }
 
 /* --- ontem e hoje: mudancas e permanencias --- */
 const CARTAS = [["Prédios altos de vidro","mudou","Olha o céu atrás das casas, hoje."],["Bandeira dos Emirados (o país nasceu em 1971)","mudou","Em 1920 tinha bandeira ali?"],["Luz elétrica nas ruas","mudou","Procura os postes com luz, hoje."],["O mesmo rio, o Creek","ficou","A água está nas duas imagens?"],["Barcos de madeira atravessando","ficou","Tem barco de madeira nas duas?"],["Casas antigas com torres de vento","ficou","Olha as torrezinhas quadradas à esquerda, nas duas."]];
 async function ontemHoje(){ capitulo("CAPÍTULO 5","Ontem e hoje"); const t=$("#oh"); $(".ontem",t).src=IMG.ontem; $(".hoje",t).src=IMG.hoje; t.classList.add("vis"); missao("");
-  await dialogo(null, [["bento","Voltamos! Mas espera: a apostila tem Dubai em 1920 e Dubai hoje, do mesmo lugar."],["vo","O petróleo foi achado em Dubai em 1966. Antes disso, quem sustentava a cidade eram as pérolas."],["cora","Vamos comparar: o que mudou e o que continua igual?"]]);
+  await dialogo(null, [["cena","",{v:"v77-k14"}],["cena","",{v:"10v2-vo_poca"}],["bento","Voltamos! Mas espera: a apostila tem Dubai em 1920 e Dubai hoje, do mesmo lugar."],["vo","O petróleo foi achado em Dubai em 1966. Antes disso, quem sustentava a cidade eram as pérolas."],["cora","Vamos comparar: o que mudou e o que continua igual?"]]);
   const cena=$("#ohCena"); let arr=false; const poe=x=>{ const r=cena.getBoundingClientRect(); cena.style.setProperty("--x", Math.max(0,Math.min(100,(x-r.left)/r.width*100))+"%"); };
   cena.onpointerdown=e=>{ cena.setPointerCapture(e.pointerId); arr=true; poe(e.clientX); }; cena.onpointermove=e=>{ if(arr) poe(e.clientX); }; cena.onpointerup=()=>{ arr=false; };
   const box=$("#ohCartas"); box.innerHTML = CARTAS.map((c,i)=>`<div class="cart" data-i="${i}">${c[0]}</div>`).join(""); $$(".col",t).forEach(c=>c.querySelectorAll(".cart").forEach(x=>x.remove()));
@@ -678,7 +700,7 @@ async function volta(){ capitulo("CAPÍTULO 6","De volta à loja"); musica("m_fi
   const d=$("#dlg"); let ov=document.createElement("img"); Object.assign(ov.style,{position:"absolute",transform:"rotate(-1.5deg)",pointerEvents:"none",background:"#fbf7ee",objectFit:"contain",zIndex:0}); ov.src=E.desenho; d.insertBefore(ov,$(".bar.bt",d));
   const pos=()=>{ const W=innerWidth,H=innerHeight,s=Math.max(W/1600,H/893),iw=1600*s,ih=893*s,ox=(W-iw)*.62,oy=(H-ih)/2; Object.assign(ov.style,{left:ox+.59*iw+"px",top:oy+.40*ih+"px",width:.078*iw+"px",height:.215*ih+"px"}); };
   $(".bg",d).style.backgroundPosition="62% 50%"; $(".bg",d).style.animation="none"; pos(); addEventListener("resize",pos);
-  await dialogo("entrega", [["zeca","É de um mergulhador de pérolas. Fechava o nariz pra água não entrar."],["cora","E não era do seu avô: o parceiro dele pediu pra guardar até o verão. A gente tem as provas na ficha."],["cliente","Guardar até o verão…"],["cliente","E por que meu pai guardou isso esses anos todos? Ele nunca me contou."],["bento","Essa parte ainda está em aberto. Toda investigação deixa uma pergunta."],["vo","Antes do petróleo, Dubai era muito mais do que areia."],["zeca","Vô… você já comeu tâmara?"],["vo","Por que você pergunta?"],["zeca","Nada não. Curiosidade."]]);
+  await dialogo("entrega", [["zeca","Tudo desenhado, Vô!",{v:"v75-164",en:"All drawn, Grandpa!"}],["zeca","Esses dois. Um disse: “Guarda pra mim até o verão.”",{v:"v75-172",en:"These two. One said, \"Keep it for me until summer.\""}],["zeca","Esse é o Khamis. Ele é seu avô.",{v:"v75-174",en:"That's Khamis. He's your grandfather."}],["bento","É de um mergulhador de pérolas. Fechava o nariz pra água não entrar.",{v:"v71-169",en:"It's from a pearl diver. It closed his nose so water wouldn't get in."}],["cora","Mas o dono era o parceiro dele, o mergulhador: pediu pro Khamis guardar até o verão. A gente tem as provas na ficha."],["cliente","Guardar até o verão…"],["cliente","E por que meu pai guardou isso esses anos todos? Ele nunca me contou."],["bento","Essa parte ainda está em aberto. Toda investigação deixa uma pergunta."],["bento","Antes do petróleo, Dubai era muito mais do que areia.",{v:"v77-k16",en:"Before oil, Dubai was much more than just sand."}],["cena","",{v:"v75-175"}],["zeca","Vô, você já comeu tâmara?",{v:"v71-183a",l:[[0,"zeca","Vô, você já comeu tâmara?","Grandpa, have you ever eaten dates?"],[3.3,"vo","Por que você pergunta?","Why do you ask?"]]}],["zeca","Ah, nada não. Só curiosidade.",{v:"v71-183b",en:"Oh, nothing. Just curious."}],["cena","",{v:"v71-183c"}],["cena","",{v:"v71-1861b"}],["cena","",{v:"fimv2-dubai_burj"}]]);
   ov.remove(); $(".bg",d).style.backgroundPosition=""; $(".bg",d).style.animation=""; removeEventListener("resize",pos); }
 
 /* --- fim: caso resolvido + missao em casa --- */
@@ -701,7 +723,7 @@ $("#capa").style.backgroundImage = `linear-gradient(#0002,#000c), url(${IMG.capa
 const guardado = carrega(); if(guardado && guardado.passo>0) $("#bContinuar").style.display="";
 $("#bComecar").onclick = () => { audioOk(); E=novo(); salva(); $("#capa").classList.remove("vis"); roda(); };
 $("#bContinuar").onclick = () => { audioOk(); E=guardado; $("#capa").classList.remove("vis"); roda(); };
-$("#bSom").onclick = () => { somOn=!somOn; $("#ondas").style.display=somOn?"":"none"; if(!somOn){ cala(); if(musAtual) musAtual.a.pause(); if(amb) amb.pause(); } else { if(musAtual) musAtual.a.play().catch(()=>{}); if(amb) amb.play().catch(()=>{}); } };
+$("#bSom").onclick = () => { somOn=!somOn; $("#dlg video").muted=!somOn; $("#ondas").style.display=somOn?"":"none"; if(!somOn){ cala(); if(musAtual) musAtual.a.pause(); if(amb) amb.pause(); } else { if(musAtual) musAtual.a.play().catch(()=>{}); if(amb) amb.play().catch(()=>{}); } };
 $("#bMenu").onclick = () => $("#menu").classList.add("vis");
 $("#mVolta").onclick = () => $("#menu").classList.remove("vis");
 $("#mRecomeca").onclick = () => { try{ localStorage.removeItem(CHAVE); }catch(e){} location.reload(); };
