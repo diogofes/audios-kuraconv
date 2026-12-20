@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>GUARDADOS · Held Breath · o jogo</title>
+<meta name="claude:search" content="Jogo infantil de mistério e investigação histórica. A criança entra à noite no antiquário do avô com uma lanterna, procura objetos escondidos, investiga um objeto antigo como um historiador e preenche a ficha de museu com provas, viajando a um barco de pérolas de Dubai de 1920. Visual de animação 3D com profundidade, em português. Parecido com escape room e livros de achar coisas, com objetivo educativo.">
+<style>
+@font-face{font-family:Caveat;src:url(__F_caveat400__) format("woff2");font-weight:400}
+@font-face{font-family:Caveat;src:url(__F_caveat700__) format("woff2");font-weight:700}
+@font-face{font-family:Baloo;src:url(__F_baloo500__) format("woff2");font-weight:500}
+@font-face{font-family:Baloo;src:url(__F_baloo700__) format("woff2");font-weight:700}
+@font-face{font-family:Baloo;src:url(__F_baloo800__) format("woff2");font-weight:800}
+:root{--noite:#0b1322;--mel:#f2b65a;--mel2:#ffd896;--papel:#f4e9d3;--papel2:#e9d9b8;--tinta:#2a1a0c;--carimbo:#b3362b;--prova:#2f6b4a;--hip:#c9862b}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;min-width:0}
+html,body{margin:0;height:100%;background:#000;color:var(--papel);font:500 17px/1.35 Baloo,"Trebuchet MS",system-ui,sans-serif;overflow:hidden;touch-action:none}
+button{font:inherit;cursor:pointer}
+.mao{font-family:Caveat,cursive}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+#toque{position:fixed;inset:0;z-index:5}
+#sobre{position:fixed;inset:0;z-index:6;pointer-events:none;overflow:hidden}
+#sobre>*{position:absolute;transform:translate(-50%,-50%)}
+#cv2{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
+.brilho{width:64px;height:64px;border-radius:50%;background:radial-gradient(#fff8,#ffd89600 70%);animation:pisca 1.1s ease-in-out infinite}
+.anel{border-radius:50%;border:4px dashed #ffd896cc;animation:pisca 1.6s ease-in-out infinite}
+.achou{border-radius:16px;border:4px solid var(--mel2);box-shadow:0 0 26px 8px #ffd896aa;animation:sobe .9s ease-out forwards}
+.erro{width:56px;height:56px;border-radius:50%;border:3px solid #fff9;animation:some .5s ease-out forwards}
+@keyframes pisca{0%,100%{opacity:.35;transform:translate(-50%,-50%) scale(.92)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
+@keyframes sobe{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}40%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1.25)}}
+@keyframes some{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.5)}}
+.fala-tri{max-width:min(320px,70vw);background:var(--papel);color:var(--tinta);border-radius:18px;padding:8px 14px;font-size:17px;box-shadow:0 8px 24px #000a;transform:translate(-50%,calc(-100% - 18px))!important;animation:entra .3s ease-out}
+.fala-tri::after{content:"";position:absolute;left:50%;bottom:-10px;margin-left:-10px;border:10px solid transparent;border-top-color:var(--papel);border-bottom:0}
+.fala-tri b{display:block;font-size:13px;color:#8a4b12;letter-spacing:.04em}
+@keyframes entra{from{opacity:0;margin-top:10px}to{opacity:1;margin-top:0}}
+
+/* topo */
+#topo{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;pointer-events:none;background:linear-gradient(#000b,#0000)}
+#cap{flex:1;font-family:Caveat;font-weight:700;font-size:27px;line-height:1;color:var(--mel2);text-shadow:0 2px 6px #000}
+#cap small{display:block;font-family:Baloo;font-weight:500;font-size:12px;letter-spacing:.14em;color:#f4e9d3aa;text-transform:uppercase;margin-bottom:2px}
+.ico{pointer-events:auto;width:48px;height:48px;border-radius:50%;border:1.5px solid #f4e9d355;background:#0b1322cc;color:var(--papel);display:grid;place-items:center;backdrop-filter:blur(6px);position:relative}
+.ico svg{width:24px;height:24px}
+#bFicha{width:auto;padding:0 16px 0 12px;border-radius:24px;display:flex;gap:8px;font-weight:700;letter-spacing:.06em}
+#bFicha.nova{animation:chama 1s ease-in-out 3;border-color:var(--mel)}
+#bFicha i{position:absolute;right:-3px;top:-3px;width:14px;height:14px;border-radius:50%;background:var(--carimbo);display:none}
+#bFicha.nova i{display:block}
+@keyframes chama{50%{background:#f2b65a55;transform:scale(1.06)}}
+/* instrucao */
+#missao{position:fixed;left:50%;top:calc(70px + env(safe-area-inset-top));transform:translateX(-50%);z-index:19;max-width:min(560px,92vw);text-align:center;font-size:16px;background:#0b1322d9;border:1px solid #f4e9d333;border-radius:16px;padding:7px 14px;pointer-events:none;transition:opacity .4s}
+#missao:empty{display:none}
+#missao.mini{font-size:13px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(420px,70vw)}
+/* lista de procura */
+#lista{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;gap:10px;padding:10px 12px calc(10px + env(safe-area-inset-bottom));overflow-x:auto;scroll-snap-type:x mandatory;background:linear-gradient(#0000,#000c 30%);justify-content:safe center}
+#lista:empty{display:none}
+.pista{flex:none;scroll-snap-align:center;width:min(190px,44vw);min-height:84px;background:var(--papel);color:var(--tinta);border-radius:6px 14px 10px 4px;padding:8px 10px 8px 62px;position:relative;box-shadow:0 6px 16px #0009;transform:rotate(-1deg);transition:transform .3s}
+.pista:nth-child(2n){transform:rotate(1.2deg)}
+.pista img{position:absolute;left:8px;top:50%;width:46px;height:46px;object-fit:contain;transform:translateY(-50%);filter:brightness(0) opacity(.45)}
+.pista p{margin:0;font-family:Caveat;font-size:20px;line-height:1.05}
+.pista.ok{background:#e3efd9}
+.pista.ok img{filter:none}
+.pista.ok::after{content:"";position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:var(--prova) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12l5 5 9-10' stroke='white' stroke-width='3' fill='none'/%3E%3C/svg%3E") center/18px no-repeat}
+.pista.arrasta{cursor:grab;border:2px dashed var(--hip)}
+.extra{flex:none;align-self:center;text-align:center;font-size:13px;color:#f4e9d3cc;width:54px}
+.extra img{width:34px;height:34px;object-fit:contain;display:block;margin:0 auto 2px}
+/* balao */
+#balao{position:fixed;left:50%;bottom:calc(112px + env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:22;max-width:min(560px,92vw);display:flex;gap:10px;align-items:center;background:var(--papel);color:var(--tinta);padding:7px 16px 7px 7px;border-radius:40px;box-shadow:0 8px 24px #000b;opacity:0;transition:all .35s;pointer-events:none;font-size:18px;line-height:1.2}
+#balao.vis{opacity:1;transform:translate(-50%,0)}
+#balao img{width:50px;height:50px;border-radius:50%;flex:none}
+/* dialogo cinematografico */
+#dlg{position:fixed;inset:0;z-index:57;display:none}
+#dlg.vis{display:block}
+#dlg .bg{position:absolute;inset:0;background-size:cover;background-position:center;animation:kb 18s ease-in-out infinite alternate}
+@keyframes kb{from{transform:scale(1.02)}to{transform:scale(1.1) translate(-1%,-1%)}}
+#dlg .bar{position:absolute;left:0;right:0;height:9vh;background:#000;z-index:1}
+#dlg .bar.bt{top:0}#dlg .bar.bb{bottom:0}
+#dlg .cx{position:absolute;left:50%;bottom:calc(5vh + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(820px,94vw);z-index:2;display:flex;gap:14px;align-items:flex-end}
+#dlg .rt{flex:none;width:min(124px,24vw);aspect-ratio:1;border-radius:50%;border:4px solid var(--papel);overflow:hidden;box-shadow:0 8px 24px #000c;background:#333;animation:entra .35s}
+#dlg .rt img{width:100%;height:100%;object-fit:cover}
+#dlg .tx{flex:1;background:#0b1322e6;border:1px solid #f4e9d344;border-radius:18px;padding:12px 18px 14px;min-height:96px;backdrop-filter:blur(8px)}
+#dlg .q{font-family:Caveat;font-weight:700;font-size:26px;color:var(--mel2);line-height:1}
+#dlg .t{font-size:21px;line-height:1.3;margin-top:4px;color:#fff}
+#dlg .seg{position:absolute;right:16px;bottom:6px;font-size:12px;opacity:.6;letter-spacing:.08em;animation:pisca2 1.4s infinite}
+@keyframes pisca2{50%{opacity:.2}}
+#dlg.semrt .rt{display:none}
+#dlg.narra .tx{background:none;border:0;backdrop-filter:none;text-align:center}
+#dlg.narra .t{font-family:Caveat;font-size:34px;text-shadow:0 2px 12px #000}
+#dlg video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+/* capitulo */
+#cartao{position:fixed;inset:0;z-index:50;background:#000;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#cartao.vis{display:flex;animation:fade 3s ease-in-out forwards}
+#cartao small{letter-spacing:.3em;font-size:13px;color:#f4e9d399}
+#cartao h2{font-family:Caveat;font-size:clamp(40px,8vw,76px);margin:6px 0 0;color:var(--mel2);font-weight:700}
+@keyframes fade{0%{opacity:0}18%{opacity:1}80%{opacity:1}100%{opacity:0}}
+/* ficha */
+#ficha{position:fixed;z-index:40;top:0;right:0;bottom:0;width:min(420px,100vw);background:var(--papel);color:var(--tinta);transform:translateX(105%);transition:transform .45s cubic-bezier(.2,.9,.2,1);box-shadow:-10px 0 40px #000c;display:flex;flex-direction:column;padding:calc(14px + env(safe-area-inset-top)) 16px calc(14px + env(safe-area-inset-bottom));background-image:repeating-linear-gradient(#0000 0 33px,#2a1a0c14 33px 34px)}
+#ficha.vis{transform:none}
+#ficha header{display:flex;align-items:center;gap:10px;border-bottom:2px solid var(--tinta);padding-bottom:8px}
+#ficha header b{flex:1;font-size:15px;letter-spacing:.12em}
+#ficha header span{font-family:Caveat;font-size:22px;color:#8a4b12}
+#ficha .lin{display:block;overflow:auto;flex:1;padding-top:6px}
+.campo{border-bottom:1px dashed #2a1a0c44;padding:8px 4px;position:relative;min-height:62px;border-radius:8px;transition:background .3s}
+.campo>small{display:block;font-size:13px;font-weight:700;letter-spacing:.04em;color:#6b4a2a}
+.campo .v{font-family:Caveat;font-size:24px;line-height:1.05;color:#123a6b}
+.campo .v.vazio{color:#2a1a0c44}
+.campo s{display:block;font-family:Caveat;font-size:20px;color:var(--carimbo);opacity:.8}
+.campo img.pv{float:right;width:46px;height:46px;object-fit:cover;border-radius:6px;margin-left:8px;border:2px solid #fff;box-shadow:0 2px 6px #0005}
+.selo{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.12em;border:2px solid;border-radius:6px;padding:0 6px;margin-left:6px;transform:rotate(-4deg);vertical-align:middle}
+.selo.hip{color:var(--hip)}.selo.ok{color:var(--prova)}.selo.ab{color:var(--carimbo)}
+.campo.novo{background:#f2b65a44;animation:entra .5s}
+.campo.alvo{background:#2f6b4a22;outline:2px dashed var(--prova)}
+#ficha .x{background:none;border:0;font-size:28px;line-height:1;color:var(--tinta);width:44px;height:44px}
+#ficha .desenho{max-width:140px;border:2px solid #fff;box-shadow:0 2px 8px #0004;transform:rotate(-2deg);margin-top:6px}
+.carimbao{pointer-events:none;position:absolute;right:16px;top:70px;font-size:22px;font-weight:800;letter-spacing:.1em;color:var(--prova);border:4px solid var(--prova);border-radius:10px;padding:4px 10px;transform:rotate(-12deg);opacity:0}
+.carimbao.vis{animation:carimba .6s cubic-bezier(.3,1.6,.5,1) forwards}
+@keyframes carimba{0%{opacity:0;transform:rotate(-12deg) scale(2.4)}100%{opacity:.9;transform:rotate(-12deg) scale(1)}}
+/* cartoes de observacao arrastaveis */
+.obs{position:fixed;z-index:45;width:min(240px,62vw);background:#fffdf6;color:var(--tinta);border-radius:12px;padding:10px 12px 10px 56px;box-shadow:0 10px 28px #000b;border:2px solid var(--mel);touch-action:none;cursor:grab;transition:left .35s,top .35s,transform .2s}
+.obs.pega{transition:none;transform:scale(1.06) rotate(-2deg);cursor:grabbing}
+.obs img{position:absolute;left:8px;top:50%;transform:translateY(-50%);width:40px;height:40px;object-fit:cover;border-radius:8px}
+.obs p{margin:0;font-family:Caveat;font-size:21px;line-height:1.05}
+.obs small{display:block;font-size:11px;letter-spacing:.1em;color:#8a4b12;font-weight:700}
+/* ferramentas */
+#ferr{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:21;display:none;gap:12px}
+#ferr.vis{display:flex}
+#ferr button{width:76px;height:76px;border-radius:50%;border:3px solid #f4e9d388;background:#0b1322dd;color:var(--papel);display:grid;place-items:center;font-size:12px;font-weight:700;letter-spacing:.04em;padding-top:4px}
+#ferr button svg{width:30px;height:30px}
+#ferr button.sel{border-color:var(--mel);background:#3a2812ee;box-shadow:0 0 18px #f2b65a88}
+#ferr button.feito{opacity:.45}
+/* telas */
+.tela{position:fixed;inset:0;z-index:55;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#000}
+.tela.vis{display:flex}
+.botao{background:var(--mel);color:var(--tinta);border:0;border-radius:40px;padding:14px 34px;font-size:21px;font-weight:800;box-shadow:0 6px 0 #8a4b12,0 12px 28px #000a;min-height:56px;letter-spacing:.02em}
+.botao:active{transform:translateY(4px);box-shadow:0 2px 0 #8a4b12}
+.botao.sec{background:var(--papel);font-size:16px;padding:10px 22px;min-height:46px}
+#capa{background-size:cover;background-position:center}
+#capa h1{font-family:Caveat;font-size:clamp(56px,11vw,120px);margin:0;color:var(--mel2);line-height:.9;text-shadow:0 4px 0 #3a1d05,0 10px 40px #000}
+#capa p{font-size:clamp(16px,2.6vw,22px);margin:10px 0 26px;text-shadow:0 2px 8px #000}
+/* ontem e hoje */
+#oh{background:#0b1322}
+#ohCena{position:relative;width:min(92vw,calc((100vh - 280px)*1.79));aspect-ratio:1300/727;border-radius:14px;overflow:hidden;box-shadow:0 10px 40px #000;touch-action:none}
+#ohCena img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
+#ohCena .hoje{clip-path:inset(0 0 0 var(--x,50%))}
+#ohCena .reg{position:absolute;top:0;bottom:0;left:var(--x,50%);width:4px;margin-left:-2px;background:#fff;box-shadow:0 0 12px #000}
+#ohCena .reg::after{content:"◀ ▶";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#fff;color:#000;border-radius:20px;padding:6px 10px;font-size:14px;white-space:nowrap}
+#ohCena .rot{position:absolute;top:10px;font-family:Caveat;font-size:30px;font-weight:700;text-shadow:0 2px 6px #000}
+.colunas{display:flex;gap:12px;margin-top:12px;width:min(92vw,900px)}
+.col{flex:1;min-height:92px;border:2px dashed #f4e9d366;border-radius:14px;padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.col>b{width:100%;font-size:14px;letter-spacing:.12em}
+.col.alvo{border-color:var(--mel);background:#f2b65a22}
+#ohCartas{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:10px;width:min(92vw,900px);min-height:44px}
+.cart{background:var(--papel);color:var(--tinta);font-family:Caveat;font-size:21px;border-radius:10px;padding:5px 12px;box-shadow:0 4px 10px #0008;touch-action:none;cursor:grab}
+.cart.ok{background:#e3efd9;cursor:default}
+/* desenho */
+#desenho{background:#d8c7a6;color:var(--tinta)}
+#desenho canvas{width:min(94vw,calc((100vh - 200px)*1.5));height:auto;background:#fbf7ee;border-radius:10px;box-shadow:0 8px 24px #0006;touch-action:none}
+.cores{display:flex;gap:12px;margin:12px 0}
+.cores button{width:52px;height:52px;border-radius:50%;border:4px solid #fff}
+.cores button.sel{outline:4px solid var(--tinta)}
+/* fim */
+#fim{overflow:auto;justify-content:flex-start;background:#0b1322}
+#fim .folha{background:var(--papel);color:var(--tinta);border-radius:16px;padding:18px 22px;max-width:640px;width:100%;text-align:left;margin:10px 0}
+#fim h3{font-family:Caveat;font-size:32px;margin:0 0 6px;color:#8a4b12}
+#fim li{margin:6px 0}
+#moeda{width:min(180px,40vw);border-radius:50%;box-shadow:0 0 50px 16px #ffb54a77;animation:respira 2.4s infinite;margin:14px 0 4px}
+@keyframes respira{50%{transform:scale(1.05)}}
+#escuro{position:fixed;inset:0;background:#000;z-index:58;opacity:0;pointer-events:none;transition:opacity .8s}
+#escuro.vis{opacity:1}
+#branco{position:fixed;inset:0;background:#fff8e6;z-index:59;opacity:0;pointer-events:none;transition:opacity .7s}
+#branco.vis{opacity:1}
+#menu .cx{background:var(--papel);color:var(--tinta);border-radius:20px;padding:22px;display:flex;flex-direction:column;gap:10px;min-width:260px}
+@media (max-width:700px){#ficha{top:auto;height:78vh;width:100vw;transform:translateY(105%);border-radius:20px 20px 0 0}#ficha.vis{transform:none}#dlg .t{font-size:18px}#dlg .q{font-size:22px}#cap{font-size:22px}#bFicha span{display:none}#bFicha{padding:0 12px}}
+@media (max-height:500px){#dlg .bar{height:4vh}#dlg .t{font-size:17px}#dlg .rt{width:84px}.pista{min-height:64px}.pista p{font-size:17px}#balao{bottom:84px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="toque"></div>
+<div id="sobre"></div>
+<canvas id="cv2"></canvas>
+
+<div id="topo"><div id="cap"></div>
+<button class="ico" id="bSom" aria-label="Som"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9h4l5-4v14l-5-4H4z"/><path id="ondas" d="M16 8a5 5 0 010 8M18.5 5.5a9 9 0 010 13"/></svg></button>
+<button class="ico" id="bFicha" aria-label="Ficha do objeto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/></svg><span>FICHA</span><i></i></button>
+<button class="ico" id="bMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button></div>
+<div id="missao"></div>
+<div id="lista"></div>
+<div id="balao"><img alt=""><span></span></div>
+<div id="ferr"></div>
+
+<div id="dlg"><div class="bg"></div><div class="bar bt"></div><div class="bar bb"></div><div class="cx"><div class="rt"><img alt=""></div><div class="tx"><div class="q"></div><div class="t"></div></div></div><div class="seg">TOQUE PARA SEGUIR ▸</div></div>
+
+<aside id="ficha" aria-label="Ficha do objeto"><header><b>FICHA DO OBJETO Nº 117</b><span>Antiquário do Vô</span><button class="x" aria-label="Fechar">×</button></header><div class="lin"></div><div class="carimbao">CASO RESOLVIDO</div></aside>
+
+<div id="cartao"><small></small><h2></h2></div>
+
+<div class="tela vis" id="capa"><h1>Guardados</h1><p>O caso do objeto de madeira</p><button class="botao" id="bComecar">Começar</button><button class="botao sec" id="bContinuar" style="display:none;margin-top:12px">Continuar de onde parei</button><p style="font-size:14px;opacity:.8;margin-top:18px">Com som. Uns 20 minutos. Para crianças de 6 a 10 anos, com um adulto perto.</p></div>
+
+<div class="tela" id="oh"><p style="font-size:19px;margin:0 0 10px">Arrasta a linha: Dubai em <b>1920</b> e <b>hoje</b>, do mesmo lugar.</p>
+<div id="ohCena"><img src="" class="ontem" alt="Dubai em 1920"><img src="" class="hoje" alt="Dubai hoje"><div class="reg"></div><span class="rot" style="left:12px">1920</span><span class="rot" style="right:12px">hoje</span></div>
+<div class="colunas"><div class="col" data-c="mudou"><b>O QUE MUDOU</b></div><div class="col" data-c="ficou"><b>O QUE CONTINUA</b></div></div>
+<div id="ohCartas"></div></div>
+
+<div class="tela" id="desenho"><p style="font-size:20px;margin:0 0 10px">Desenha o objeto para a ficha, como o Zeca.</p><canvas id="cvDes" width="900" height="600"></canvas>
+<div class="cores"><button data-c="#3a3a3a" class="sel" style="background:#3a3a3a" aria-label="grafite"></button><button data-c="#7a4a1c" style="background:#7a4a1c" aria-label="marrom"></button><button data-c="#e9a94b" style="background:#e9a94b" aria-label="mel"></button><button data-c="#fbf7ee" style="background:#fbf7ee" aria-label="borracha">⌫</button></div>
+<button class="botao" id="bDesPronto" disabled style="opacity:.5">Pronto</button></div>
+
+<div class="tela" id="fim"></div>
+<div class="tela" id="menu" style="background:#000c"><div class="cx"><b style="font-size:20px">Menu</b><button class="botao sec" id="mVolta">Voltar ao jogo</button><button class="botao sec" id="mPula">Sou adulto: pular esta parte</button><button class="botao sec" id="mRecomeca">Recomeçar do zero</button></div></div>
+<div id="escuro"></div><div id="branco"></div>
+
+<script>
+"use strict";
+const IMG = __IMAGENS__, SND = __SONS__, ALVOS = __ALVOS__;
+const $ = (s, e=document) => e.querySelector(s), $$ = (s, e=document) => [...e.querySelectorAll(s)];
+const espera = ms => new Promise(r => setTimeout(r, ms));
+const calmo = matchMedia("(prefers-reduced-motion:reduce)").matches;
+const N = (x0,y0,x1,y1) => [x0/1400, y0/781, (x1-x0)/1400, (y1-y0)/781];
+
+/* ================= SOM ================= */
+let somOn = true; const tocando = {};
+let musAtual = null;
+function sfx(n, vol=.8){ if(!somOn || !SND[n]) return; try{ const a = new Audio(SND[n]); a.volume = vol; a.play().catch(()=>{}); }catch(e){} }
+function musica(n, vol=.45){
+  if(musAtual && musAtual.n === n) return;
+  const velho = musAtual; musAtual = null;
+  if(velho) desliza(velho.a, 0, 1200).then(()=>velho.a.pause());
+  if(!n || !SND[n]) return;
+  const a = new Audio(SND[n]); a.loop = true; a.volume = 0; musAtual = {n, a, vol};
+  if(somOn) a.play().then(()=>desliza(a, vol, 1500)).catch(()=>{});
+}
+let amb = null;
+function ambiente(n, vol=.35){ if(amb){ const v=amb; desliza(v,0,800).then(()=>v.pause()); amb=null; } if(!n||!SND[n]) return; amb = new Audio(SND[n]); amb.loop = true; amb.volume = 0; if(somOn) amb.play().then(()=>desliza(amb, vol, 1200)).catch(()=>{}); }
+function desliza(a, alvo, ms){ return new Promise(r=>{ const v0=a.volume, t0=performance.now(); const f=t=>{ const k=Math.min(1,(t-t0)/ms); a.volume=Math.max(0,Math.min(1,v0+(alvo-v0)*k)); k<1?requestAnimationFrame(f):r(); }; requestAnimationFrame(f); }); }
+/* voz do aparelho, ate entrarem as cenas do filme */
+const VOZ = {zeca:[1.6,1.05], bento:[1.05,1], cora:[1.35,1.05], vo:[.75,.9], cliente:[.85,.92], khamis:[1.15,1.05], mergulhador:[.7,.9], tripulante:[.9,1], velho:[.7,.88], cozinheiro:[1,1.08], capitao:[.65,.9], narrador:[1,.95]};
+let vozPt = null; function carregaVoz(){ const v=speechSynthesis.getVoices(); vozPt = v.find(x=>/pt[-_]BR/i.test(x.lang)) || v.find(x=>/^pt/i.test(x.lang)) || null; }
+if(window.speechSynthesis){ carregaVoz(); speechSynthesis.onvoiceschanged = carregaVoz; }
+function fala(t, q){ if(!somOn || !window.speechSynthesis) return; speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(t.replace(/…/g,"...")); u.lang="pt-BR"; if(vozPt) u.voice=vozPt; const p=VOZ[q]||[1,1]; u.pitch=p[0]; u.rate=p[1]; speechSynthesis.speak(u); }
+const cala = () => { if(window.speechSynthesis) speechSynthesis.cancel(); };
+
+/* ================= ESTADO ================= */
+const CHAVE = "guardados_hb_v2";
+const novo = () => ({ passo:0, achados:{}, perolas:{}, dons:{}, ficha:{}, desenho:null, oh:{} });
+let E = novo();
+const salva = () => { try{ localStorage.setItem(CHAVE, JSON.stringify(E)); }catch(e){} };
+const carrega = () => { try{ const s=JSON.parse(localStorage.getItem(CHAVE)); if(s && typeof s.passo==="number") return {...novo(), ...s}; }catch(e){} return null; };
+
+/* ================= CENA EM WEBGL: imagem + profundidade ================= */
+const GL = (() => {
+  const cv = $("#gl"); const gl = cv.getContext("webgl", {antialias:false, preserveDrawingBuffer:true, alpha:false});
+  const V = {cx:.5, cy:.5, z:1, iw:16, ih:9, par:[0,0], parAlvo:[0,0], noite:0, agua:0, lamp:[-999,-999], lampR:160, temLamp:0, fade:1, ok:false};
+  if(!gl){ document.body.classList.add("semgl"); return {V, mostra:async()=>{}, px2uv:(x,y)=>[x/innerWidth,y/innerHeight], uv2px:(u,v)=>[u*innerWidth,v*innerHeight], anima:async()=>{}, foca(){}, prende(){}}; }
+  const vs = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
+  const fs = `precision mediump float;
+  uniform sampler2D uImg,uDep;uniform vec2 uRes,uImgPx,uC,uPar,uLamp;uniform float uS,uNoite,uLampR,uTemLamp,uAgua,uT,uFade;
+  void main(){
+    vec2 p=vec2(gl_FragCoord.x,uRes.y-gl_FragCoord.y);
+    vec2 uv=uC+(p-uRes*.5)/(uS*uImgPx);
+    float d=texture2D(uDep,clamp(uv,.001,.999)).r;
+    vec2 uv2=uv+(d-.45)*uPar;
+    if(uAgua>0.){uv2+=uAgua*.0022*vec2(sin(uv.y*38.+uT*1.3),cos(uv.x*31.+uT*1.1));}
+    vec3 c=texture2D(uImg,clamp(uv2,.0005,.9995)).rgb;
+    if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.)c=vec3(0.);
+    if(uAgua>0.){float ca=pow(.5+.5*sin(uv.x*55.+uT*1.6+3.*sin(uv.y*30.+uT*.8)),8.);c+=uAgua*.09*ca*(1.-uv.y)*vec3(.7,1.,1.);}
+    if(uNoite>0.){float l=uTemLamp*smoothstep(uLampR,uLampR*.22,distance(p,uLamp));
+      float fl=.94+.06*sin(uT*9.)*sin(uT*3.7);
+      vec3 n=c*vec3(.13,.17,.3);vec3 lz=c*vec3(1.12,1.,.82)*fl;c=mix(c,mix(n,lz,l),uNoite);}
+    vec2 q=p/uRes-.5;c*=1.-.55*dot(q,q);
+    gl_FragColor=vec4(c*uFade,1.);}`;
+  const sh = (t, s) => { const o=gl.createShader(t); gl.shaderSource(o,s); gl.compileShader(o); if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,3,-1,-1,3]), gl.STATIC_DRAW);
+  const lp = gl.getAttribLocation(pr, "p"); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 0, 0);
+  const U = n => gl.getUniformLocation(pr, n); const u = {}; "uImg uDep uRes uImgPx uC uPar uLamp uS uNoite uLampR uTemLamp uAgua uT uFade".split(" ").forEach(n=>u[n]=U(n));
+  const tex = [gl.createTexture(), gl.createTexture()];
+  const cache = {};
+  const carregaImg = src => cache[src] || (cache[src] = new Promise(r=>{ const i=new Image(); i.onload=()=>r(i); i.onerror=()=>r(null); i.src=src; }));
+  function poeTex(i, img){ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D, tex[i]); gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,img); [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T].forEach(w=>gl.texParameteri(gl.TEXTURE_2D,w,gl.CLAMP_TO_EDGE)); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR); }
+  async function mostra({img, dep, noite=0, agua=0, cx=.5, cy=.5, z=1}){
+    const [a, d] = await Promise.all([carregaImg(IMG[img]), carregaImg(IMG[dep||"p_y"])]);
+    if(a) poeTex(0, a); if(d) poeTex(1, d); V.iw=a?a.width:16; V.ih=a?a.height:9; V.noite=noite; V.agua=agua; V.cx=cx; V.cy=cy; V.z=z; V.ok=true; prende(); }
+  const escala = () => Math.max(innerWidth/V.iw, innerHeight/V.ih) * V.z;
+  const zMin = () => Math.min(innerWidth/V.iw, innerHeight/V.ih) / Math.max(innerWidth/V.iw, innerHeight/V.ih);
+  function prende(){ V.z = Math.max(zMin(), Math.min(4.5, V.z)); const s=escala(); const hw=innerWidth/(2*s*V.iw), hh=innerHeight/(2*s*V.ih);
+    V.cx = hw>=.5 ? .5 : Math.max(hw, Math.min(1-hw, V.cx)); V.cy = hh>=.5 ? .5 : Math.max(hh, Math.min(1-hh, V.cy)); }
+  const px2uv = (x,y) => { const s=escala(); return [V.cx+(x-innerWidth/2)/(s*V.iw), V.cy+(y-innerHeight/2)/(s*V.ih)]; };
+  const uv2px = (a,b) => { const s=escala(); return [innerWidth/2+(a-V.cx)*s*V.iw, innerHeight/2+(b-V.cy)*s*V.ih]; };
+  function anima(alvo, ms=1500){ const de={cx:V.cx,cy:V.cy,z:V.z,fade:V.fade}; return new Promise(r=>{ const t0=performance.now(); const f=t=>{ const k=calmo?1:Math.min(1,(t-t0)/ms), e=k<.5?2*k*k:1-((-2*k+2)**2)/2; for(const c in alvo) V[c]=de[c]+(alvo[c]-de[c])*e; if(!("semPrender" in alvo)) prende(); k<1?requestAnimationFrame(f):r(); }; requestAnimationFrame(f); }); }
+  function foca(x0,y0,x1,y1){ const s0=Math.max(innerWidth/V.iw, innerHeight/V.ih); V.z = Math.max(1, Math.min(innerWidth/((x1-x0)*V.iw), innerHeight/((y1-y0)*V.ih))/s0); V.cx=(x0+x1)/2; V.cy=(y0+y1)/2; prende(); }
+  function quadro(t){
+    const dpr = Math.min(devicePixelRatio||1, 2); const W=Math.round(innerWidth*dpr), H=Math.round(innerHeight*dpr);
+    if(cv.width!==W||cv.height!==H){ cv.width=W; cv.height=H; }
+    gl.viewport(0,0,W,H);
+    V.par[0]+=(V.parAlvo[0]-V.par[0])*.06; V.par[1]+=(V.parAlvo[1]-V.par[1])*.06;
+    const s=escala()*dpr;
+    gl.uniform1i(u.uImg,0); gl.uniform1i(u.uDep,1);
+    gl.uniform2f(u.uRes,W,H); gl.uniform2f(u.uImgPx,V.iw,V.ih); gl.uniform2f(u.uC,V.cx,V.cy); gl.uniform1f(u.uS,s/1);
+    gl.uniform2f(u.uPar,V.par[0],V.par[1]); gl.uniform2f(u.uLamp,V.lamp[0]*dpr,V.lamp[1]*dpr); gl.uniform1f(u.uLampR,V.lampR*dpr); gl.uniform1f(u.uTemLamp,V.temLamp);
+    gl.uniform1f(u.uNoite,V.noite); gl.uniform1f(u.uAgua,V.agua); gl.uniform1f(u.uT,t/1000); gl.uniform1f(u.uFade,V.fade);
+    if(V.ok) gl.drawArrays(gl.TRIANGLES,0,3);
+    // paralaxe: sem ponteiro, a camera respira sozinha
+    if(!GL.ponteiro){ V.parAlvo=[Math.sin(t/2600)*.012, Math.cos(t/3300)*.007]; }
+    posicionaSobre(); requestAnimationFrame(quadro);
+  }
+  requestAnimationFrame(quadro);
+  addEventListener("resize", ()=>prende());
+  return {V, mostra, px2uv, uv2px, anima, foca, prende, ponteiro:false};
+})();
+const V = GL.V;
+
+/* elementos presos a cena (coordenadas da imagem) */
+function presoNaCena(el, u, v, larg){ el.dataset.u=u; el.dataset.v=v; if(larg) el.dataset.w=larg; $("#sobre").append(el); posicionaUm(el); return el; }
+function posicionaUm(el){ const [x,y]=GL.uv2px(+el.dataset.u, +el.dataset.v); el.style.left=x+"px"; el.style.top=y+"px"; if(el.dataset.w){ const [x2]=GL.uv2px(+el.dataset.u + +el.dataset.w, 0); el.style.width=Math.abs(x2-x)+"px"; } }
+function posicionaSobre(){ for(const el of $("#sobre").children) posicionaUm(el); if(desenhaCv2) desenhaCv2(); }
+let desenhaCv2 = null;
+const limpaSobre = () => { $("#sobre").innerHTML=""; };
+function marcaEm(u, v, cls, ms, larg){ const m=document.createElement("div"); m.className=cls; presoNaCena(m,u,v,larg); if(ms) setTimeout(()=>m.remove(),ms); return m; }
+
+/* ================= ENTRADA: arrastar, pinca, roda, toque, lanterna ================= */
+const toq = $("#toque"); const ptrs = new Map(); let gesto = null;
+let aoTocar = null, especial = null; // especial: {down,move,up} recebe o ponteiro cru
+const lanterna = on => { V.temLamp = on?1:0; V.lampR = Math.max(110, Math.min(innerWidth,innerHeight)*.2); if(on && V.lamp[0]<0) V.lamp=[innerWidth/2, innerHeight/2]; };
+toq.addEventListener("pointerdown", e => { audioOk(); toq.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY,x0:e.clientX,y0:e.clientY,t:performance.now()});
+  if(especial && especial.down && especial.down(e)!==false){ gesto={tipo:"esp"}; return; }
+  if(V.temLamp) V.lamp=[e.clientX, e.clientY];
+  gesto = ptrs.size===2 ? {tipo:"pinca", d:dist2()} : {tipo:"tap"}; });
+toq.addEventListener("pointermove", e => { const p=ptrs.get(e.pointerId);
+  GL.ponteiro = e.pointerType==="mouse"; if(e.pointerType==="mouse") V.parAlvo=[(e.clientX/innerWidth-.5)*-.03, (e.clientY/innerHeight-.5)*-.018];
+  if(V.temLamp && (e.pointerType==="mouse" || p)) V.lamp=[e.clientX, e.clientY];
+  if(!p) return; const dx=e.clientX-p.x, dy=e.clientY-p.y; p.x=e.clientX; p.y=e.clientY;
+  if(gesto && gesto.tipo==="esp"){ especial && especial.move && especial.move(e); return; }
+  if(!gesto) return;
+  if(gesto.tipo==="pinca" && ptrs.size===2){ const d=dist2(); V.z*=d/gesto.d; gesto.d=d; GL.prende(); return; }
+  if(gesto.tipo==="tap" && Math.hypot(p.x-p.x0,p.y-p.y0)>10) gesto.tipo="arrasta";
+  if(gesto.tipo==="arrasta"){ const s=Math.max(innerWidth/V.iw, innerHeight/V.ih)*V.z; V.cx-=dx/(s*V.iw); V.cy-=dy/(s*V.ih); GL.prende(); } });
+const dist2 = () => { const [a,b]=[...ptrs.values()]; return Math.hypot(a.x-b.x,a.y-b.y)||1; };
+function solta(e){ const p=ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if(!p) return;
+  if(gesto && gesto.tipo==="esp"){ especial && especial.up && especial.up(e, p); gesto=null; return; }
+  if(gesto && gesto.tipo==="tap" && ptrs.size===0 && aoTocar){ const [u,v]=GL.px2uv(p.x,p.y); aoTocar(u,v,p.x,p.y); }
+  if(ptrs.size===0) gesto=null; }
+toq.addEventListener("pointerup", solta); toq.addEventListener("pointercancel", e=>{ ptrs.delete(e.pointerId); gesto=null; });
+toq.addEventListener("wheel", e => { e.preventDefault(); V.z*= e.deltaY<0?1.12:1/1.12; GL.prende(); }, {passive:false});
+addEventListener("deviceorientation", e => { if(e.gamma==null) return; GL.ponteiro=true; V.parAlvo=[Math.max(-1,Math.min(1,e.gamma/30))*-.02, Math.max(-1,Math.min(1,(e.beta-45)/30))*-.012]; });
+let audioDestravado=false; function audioOk(){ if(audioDestravado) return; audioDestravado=true; if(musAtual && somOn) musAtual.a.play().then(()=>desliza(musAtual.a,musAtual.vol,1200)).catch(()=>{}); if(amb && somOn) amb.play().catch(()=>{}); }
+
+/* ================= INTERFACE ================= */
+const NOME = {zeca:"Zeca", bento:"Bento", cora:"Cora", vo:"Vô Aurélio", cliente:"O cliente", khamis:"Khamis", mergulhador:"O mergulhador", tripulante:"Tripulante", velho:"Marinheiro velho", cozinheiro:"Cozinheiro", capitao:"O capitão", narrador:""};
+const RET = {zeca:"r_zeca", bento:"r_bento", cora:"r_cora", vo:"r_vo", cliente:"r_cliente", khamis:"r_khamis", mergulhador:"r_mergulhador", dom:"r_dom"};
+function capitulo(n, t){ $("#cap").innerHTML = n ? `<small>${n}</small>${t}` : t; }
+let tMis=null; function missao(t){ const m=$("#missao"); m.textContent=t||""; m.classList.remove("mini"); clearTimeout(tMis); if(t) tMis=setTimeout(()=>m.classList.add("mini"),7000); }
+$("#missao").onclick = () => { $("#missao").classList.toggle("mini"); };
+let tBal=null; function balao(q, t, ms=3800){ const b=$("#balao"), im=$("img",b); im.src=IMG[RET[q]]||""; im.style.display=RET[q]?"":"none"; $("span",b).textContent=t; b.classList.add("vis"); fala(t,q); clearTimeout(tBal); tBal=setTimeout(()=>b.classList.remove("vis"),ms); }
+async function cartao(sub, t){ const c=$("#cartao"); $("small",c).textContent=sub; $("h2",c).textContent=t; c.classList.remove("vis"); void c.offsetWidth; c.classList.add("vis"); sfx("x_sussurro",.5); await espera(calmo?400:3000); c.classList.remove("vis"); }
+const escuro = async on => { $("#escuro").classList.toggle("vis", on); await espera(800); };
+async function clarao(){ sfx("x_portal",.9); $("#branco").classList.add("vis"); await espera(900); $("#branco").classList.remove("vis"); }
+
+/* dialogo: falas [quem, texto] ; quem "narrador" = texto grande sem retrato */
+function dialogo(bg, falas){ return new Promise(res => { const d=$("#dlg"); d.classList.add("vis"); $(".bg",d).style.backgroundImage = bg?`url(${IMG[bg]})`:"none"; d.style.background = bg?"#000":"#0006"; $$(".bar",d).forEach(b=>b.style.display=bg?"":"none"); let i=0, tw=null;
+  const mostra = () => { const [q,t]=falas[i]; d.classList.toggle("narra", q==="narrador"); d.classList.toggle("semrt", !RET[q]); $(".rt img",d).src=IMG[RET[q]]||""; $(".q",d).textContent=NOME[q]||""; const el=$(".t",d); el.textContent=""; let k=0; clearInterval(tw); tw=setInterval(()=>{ k+=2; el.textContent=t.slice(0,k); if(k>=t.length) clearInterval(tw); }, calmo?1:18); el.dataset.full=t; fala(t,q); };
+  d.onclick = () => { audioOk(); const el=$(".t",d); if(el.textContent.length<el.dataset.full.length){ clearInterval(tw); el.textContent=el.dataset.full; return; } i++; if(i>=falas.length){ clearInterval(tw); d.onclick=null; d.classList.remove("vis"); cala(); res(); } else mostra(); };
+  mostra(); }); }
+
+/* ================= FICHA DO OBJETO ================= */
+const CAMPOS = [
+  ["material","Do que é feito?"], ["cheiro","Que cheiro tem?"], ["marcas","Onde está gasto?"],
+  ["uso","Para que servia?"], ["dono","De quem era?"], ["folego","Por que precisava?"],
+  ["dupla","Como era o trabalho?"], ["onde","Onde e quando?"], ["guardado","Por que foi guardado?"], ["desenho","Desenho do objeto"] ];
+function desenhaFicha(){ const l=$("#ficha .lin"); l.innerHTML = CAMPOS.map(([id,rot])=>{ const f=E.ficha[id]||{}; const selo = f.estado==="hip"?'<span class="selo hip">HIPÓTESE</span>':f.estado==="ok"?'<span class="selo ok">PROVADO</span>':f.estado==="ab"?'<span class="selo ab">EM ABERTO</span>':"";
+  const val = id==="desenho" ? (E.desenho?`<img class="desenho" src="${E.desenho}" alt="desenho">`:'<div class="v vazio">…</div>') : `<div class="v ${f.v?"":"vazio"}">${f.v?esc(f.v):"…"}</div>`;
+  return `<div class="campo" data-campo="${id}">${f.prova&&IMG[f.prova]?`<img class="pv" src="${IMG[f.prova]}" alt="">`:""}<small>${rot}${selo}</small>${(f.risca||[]).map(x=>`<s>${esc(x)}</s>`).join("")}${val}${f.extra?`<div class="v" style="font-size:19px;color:#6b4a2a">${esc(f.extra)}</div>`:""}</div>`; }).join(""); }
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const abreFicha = on => { $("#ficha").classList.toggle("vis", on); if(on) $("#bFicha").classList.remove("nova"); };
+$("#bFicha").onclick = () => { audioOk(); desenhaFicha(); abreFicha(!$("#ficha").classList.contains("vis")); };
+$("#ficha .x").onclick = () => abreFicha(false);
+async function anota(id, v, opt={}){ const f=E.ficha[id]||(E.ficha[id]={}); if(opt.risca && f.v && f.v!==v){ f.risca=[...(f.risca||[]), f.v]; } f.v=v; if(opt.estado) f.estado=opt.estado; if(opt.prova) f.prova=opt.prova; if(opt.extra!==undefined) f.extra=opt.extra; salva();
+  desenhaFicha(); abreFicha(true); sfx(opt.risca?"x_lapis":"x_lapis",.8); const el=$(`.campo[data-campo="${id}"]`); if(el){ el.classList.add("novo"); el.scrollIntoView({block:"nearest",behavior:"smooth"}); }
+  if(opt.estado==="ok") setTimeout(()=>sfx("x_carimbo",.9),600);
+  await espera(calmo?300:2600); if(!opt.fica) abreFicha(false); }
+
+/* cartao de observacao: arrasta ate o campo certo da ficha */
+function cartaoObs({titulo, texto, img, campo, errado}){ return new Promise(res => {
+  desenhaFicha(); abreFicha(true); $("#ficha .lin").scrollTop=0; $$(".campo").forEach(c=>c.classList.toggle("alvo", ["material","cheiro","marcas"].includes(c.dataset.campo) && !(E.ficha[c.dataset.campo]||{}).v));
+  const c=document.createElement("div"); c.className="obs"; c.innerHTML=`${img?`<img src="${IMG[img]}" alt="">`:""}<small>${titulo}</small><p>${texto}</p>`; document.body.append(c);
+  const larga = innerWidth>700; const casa = () => { c.style.left = (larga? Math.max(12, innerWidth-420-c.offsetWidth-24) : (innerWidth-c.offsetWidth)/2)+"px"; c.style.top = (larga? innerHeight*.4 : innerHeight*.12)+"px"; };
+  casa(); let ofs=null;
+  c.onpointerdown = e => { c.setPointerCapture(e.pointerId); c.classList.add("pega"); const r=c.getBoundingClientRect(); ofs=[e.clientX-r.left, e.clientY-r.top]; };
+  c.onpointermove = e => { if(!ofs) return; c.style.left=(e.clientX-ofs[0])+"px"; c.style.top=(e.clientY-ofs[1])+"px"; };
+  c.onpointerup = e => { if(!ofs) return; ofs=null; c.classList.remove("pega"); const cp=document.elementsFromPoint(e.clientX,e.clientY).map(x=>x.closest&&x.closest(".campo")).find(Boolean);
+    if(cp && cp.dataset.campo===campo){ c.remove(); $$(".campo").forEach(x=>x.classList.remove("alvo")); res(true); }
+    else { if(cp) { sfx("x_corda",.3); balao("cora", errado||"Hmm, essa pista não fala disso. Lê de novo.", 3000); } casa(); } };
+  window.JOGO_OBS = () => { c.remove(); $$(".campo").forEach(x=>x.classList.remove("alvo")); res(true); };
+}); }
+
+/* ================= LISTA DE PROCURA COM PISTAS ================= */
+function lista(itens, extras=true){ const l=$("#lista"); l.innerHTML = itens.map(it=>`<div class="pista ${E.achados[it.id]?"ok":""}" id="p_${it.id}"><img src="${IMG[it.icone]}" alt=""><p>${it.pista}</p></div>`).join("") +
+  (extras?`<div class="extra"><img src="${IMG.i_perola}" alt="pérolas"><span id="cPer">${Object.keys(E.perolas).length}/3</span></div><div class="extra"><img src="${IMG.i_dom_senta}" alt="Dom"><span id="cDom">${Object.keys(E.dons).length}/2</span></div>`:""); }
+const tiraLista = () => { $("#lista").innerHTML=""; };
+
+let ajudaT = null;
+function procura({sala, itens, extras={}, falas={}, errado, dicaQuem="cora", precisaLuz=false}){ return new Promise(res => {
+  const falta = () => itens.filter(it=>!E.achados[it.id]); let ultimo=Date.now(), nivel=0, dica=null;
+  const zera = () => { ultimo=Date.now(); nivel=0; if(dica){ dica.remove(); dica=null; } };
+  clearInterval(ajudaT); ajudaT = setInterval(()=>{ const f=falta(); if(!f.length) return; const r=ALVOS[sala][f[0].alvo||f[0].id], t=Date.now()-ultimo; const cu=r[0]+r[2]/2, cv=r[1]+r[3]/2;
+    if(nivel===0 && t>22000){ nivel=1; dica=marcaEm(cu,cv,"anel",0,.16); dica.style.aspectRatio="1"; GL.anima({cx:cu,cy:cv},1200); if(precisaLuz) V.lamp=GL.uv2px(cu,cv); balao(dicaQuem, f[0].dica||"Lê a pista de novo, com calma.", 4200); }
+    else if(nivel===1 && t>45000){ nivel=2; if(dica) dica.remove(); dica=marcaEm(cu,cv,"brilho",0); balao(dicaQuem, "Olha bem ali, onde está brilhando.", 3000); } }, 1000);
+  const luz = (x,y) => !precisaLuz || Math.hypot(x-V.lamp[0], y-V.lamp[1]) < V.lampR*.9;
+  aoTocar = (u,v,x,y) => { const cand=[]; const dentro=(r,f=.012)=>u>=r[0]-f&&u<=r[0]+r[2]+f&&v>=r[1]-f*1.7&&v<=r[1]+r[3]+f*1.7; const d=r=>Math.hypot(u-(r[0]+r[2]/2),(v-(r[1]+r[3]/2))*.56);
+    falta().forEach(it=>{ const r=ALVOS[sala][it.alvo||it.id]; if(r&&dentro(r)) cand.push({d:d(r),it}); });
+    Object.keys(extras).forEach(k=>{ const r=ALVOS[sala][k], g=k==="perola"?E.perolas:E.dons; if(r&&!g[sala]&&dentro(r,.006)) cand.push({d:d(r)-.01,ex:k}); });
+    cand.sort((a,b)=>a.d-b.d); const m=cand[0];
+    if(m && !luz(x,y)){ balao("zeca","Tá muito escuro aí. Ilumina primeiro com a lanterna!",2600); return; }
+    if(m && m.it){ const it=m.it, r=ALVOS[sala][it.alvo||it.id]; E.achados[it.id]=1; salva(); zera(); sfx("x_acha"); marcaEm(r[0]+r[2]/2, r[1]+r[3]/2, "achou", 1000, Math.max(r[2]*1.6,.04)).style.aspectRatio=`${r[2]*V.iw}/${r[3]*V.ih}`; $("#p_"+it.id)?.classList.add("ok"); if(falas[it.id]) balao(...falas[it.id]);
+      if(!falta().length){ clearInterval(ajudaT); aoTocar=null; setTimeout(res, 2300); } return; }
+    if(m && m.ex){ const k=m.ex, g=k==="perola"?E.perolas:E.dons; g[sala]=1; salva(); sfx("x_acha"); const r=ALVOS[sala][k]; marcaEm(r[0]+r[2]/2, r[1]+r[3]/2, "achou", 1000, Math.max(r[2]*2,.03)).style.aspectRatio="1"; balao(...extras[k]); const c=$(k==="perola"?"#cPer":"#cDom"); if(c) c.textContent=Object.keys(g).length+(k==="perola"?"/3":"/2"); return; }
+    marcaEm(u,v,"erro",500); if(errado && Math.random()<.3) balao(...errado, 2200); };
+  if(!falta().length){ clearInterval(ajudaT); aoTocar=null; res(); }
+  window.JOGO_ACHA = () => { falta().forEach(it=>{ const r=ALVOS[sala][it.alvo||it.id]; aoTocar(r[0]+r[2]/2, r[1]+r[3]/2, ...GL.uv2px(r[0]+r[2]/2, r[1]+r[3]/2)); }); };
+}); }
+
+/* ================= ESTAGIOS ================= */
+
+/* --- abertura fria --- */
+async function abertura(){ GL.V.fade=0; await espera(400); sfx("x_sussurro",.9);
+  await dialogo(null, [["narrador","“Guarda pra mim… até o verão.”"]]);
+  await cartao("UM EPISÓDIO DE GUARDADOS", "O caso do objeto de madeira"); }
+
+/* --- chegada: o objeto e a ficha --- */
+async function chegada(){ musica("m_loja",.35); capitulo("CAPÍTULO 1","A caixinha");
+  await dialogo("chegada", [["cliente","Boa tarde. Isso vale alguma coisa?"],["cliente","Era do meu avô, Khamis, lá de Dubai. Lá em casa a gente guarda tudo… mas perdeu a história."],["vo","Aqui toda coisa guardada ganha uma ficha, como num museu: do que é feita, para que servia, de quem era."],["vo","Mas não hoje. Vou trancar na gaveta até amanhã. E ninguém mexe. Ouviu, Zeca?"],["zeca","Eu não vou mexer em nada!"]]);
+  await anota("onde", "Veio de Dubai, do avô do cliente", {estado:"hip"});
+  await anota("dono", "Do Khamis, avô do cliente?", {estado:"hip"}); }
+
+/* --- noite: entrar na loja --- */
+async function noite(){ capitulo("CAPÍTULO 1","Naquela noite"); ambiente("x_loja",.3);
+  await GL.mostra({img:"fachada", dep:"p_y", z:1}); V.fade=0; await GL.anima({fade:1},1200);
+  await dialogo(null, [["narrador","Naquela noite, a loja do Vô ficou com a porta aberta…"]]);
+  sfx("x_gaveta",.4); await GL.anima({cx:.535, cy:.56, z:4.2},3200); await GL.anima({fade:0},700);
+  await dialogo("escada", [["cora","Psiu! Fala baixo. O Vô tá dormindo."],["bento","A gaveta tá trancada. E o Vô esconde a chave cada dia num lugar."],["zeca","Gente… a gaveta tá brilhando."],["cora","Liga a lanterna. Eu anotei onde o Vô costuma largar as coisas."]]); }
+
+/* --- a loja no escuro --- */
+const ITENS1 = [
+  {id:"chave", icone:"i_chave", pista:"O Vô esconde a chave perto do tempo.", dica:"Perto do tempo… o que marca o tempo numa loja? Os relógios!"},
+  {id:"lupa", icone:"i_lupa", pista:"A lupa dorme onde o Vô trabalha.", dica:"Onde o Vô trabalha? No balcão."},
+  {id:"caderno", icone:"i_caderno", pista:"O caderno caiu onde o cavalinho galopa.", dica:"Procura no chão, perto do cavalinho de balanço."},
+  {id:"apostila", icone:"i_apostila", pista:"A apostila ficou onde a luz da rua entra.", dica:"A luz da rua entra pela janela."} ];
+async function loja(){ capitulo("CAPÍTULO 1","A loja no escuro"); ambiente("x_loja",.3); musica("m_loja",.3);
+  await GL.mostra({img:"sala1_loja", dep:"p_sala1_loja", noite:1, z:1.5}); V.fade=0; lanterna(true); V.lamp=[innerWidth/2, innerHeight/2];
+  GL.anima({fade:1},900); await GL.anima({z:1},2600);
+  lista(ITENS1); missao("Use a lanterna (arraste o dedo) e leia as pistas lá embaixo.");
+  await procura({sala:"sala1", itens:ITENS1, precisaLuz:true, extras:{perola:["cora","Uma pérola? Numa loja em Minas?"], dom:["zeca","Dom! Dormindo no balcão de novo."]},
+    falas:{chave:["bento","Perto do tempo! No meio dos relógios."], lupa:["cora","A lupa do Vô. Agora dá pra ver de pertinho."], caderno:["zeca","Meu caderno! Agora eu anoto tudo."], apostila:["bento","Minha apostila. Tem uma página sobre Dubai."]}, errado:["cora","Aí não. Lê a pista de novo."]});
+  missao(""); }
+
+/* --- a gaveta: arrastar a chave --- */
+async function gaveta(){ capitulo("CAPÍTULO 1","A gaveta"); missao("Arrasta a chave até a gaveta do balcão.");
+  const g=ALVOS.sala1.gaveta; await GL.anima({cx:g[0]+g[2]/2, cy:g[1]+g[3]/2, z:1.6},1200); V.lamp=GL.uv2px(g[0]+g[2]/2, g[1]+g[3]/2);
+  $("#lista").innerHTML = `<div class="pista ok arrasta" id="arrChave"><img src="${IMG.i_chave}" alt=""><p>A chave da gaveta</p></div>`;
+  const anel = marcaEm(g[0]+g[2]/2, g[1]+g[3]/2, "anel", 0, g[2]*1.3); anel.style.aspectRatio = "1";
+  await new Promise(res => { const k=$("#arrChave"); let fan=null;
+    k.onpointerdown = e => { k.setPointerCapture(e.pointerId); fan=document.createElement("img"); fan.src=IMG.i_chave; Object.assign(fan.style,{position:"fixed",width:"70px",zIndex:60,pointerEvents:"none",left:e.clientX-35+"px",top:e.clientY-35+"px"}); document.body.append(fan); };
+    k.onpointermove = e => { if(!fan) return; fan.style.left=e.clientX-35+"px"; fan.style.top=e.clientY-35+"px"; V.lamp=[e.clientX,e.clientY]; };
+    k.onpointerup = e => { if(!fan) return; fan.remove(); fan=null; const [u,v]=GL.px2uv(e.clientX,e.clientY); if(u>g[0]-.04&&u<g[0]+g[2]+.04&&v>g[1]-.06&&v<g[1]+g[3]+.06) res(); else balao("cora","Mais pra baixo: a gaveta é no balcão.",2400); };
+    window.JOGO_GAVETA = res; });
+  anel.remove(); tiraLista(); missao(""); sfx("x_gaveta",.9); await espera(900); await GL.anima({fade:0},600); }
+
+/* --- investigar o objeto com os sentidos --- */
+const ICO = {
+  mao:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 13V5.5a1.5 1.5 0 013 0V12m0-6.5V4a1.5 1.5 0 013 0v8m0-5.5a1.5 1.5 0 013 0V14a7 7 0 01-7 7h-1a6 6 0 01-5-2.7L4 15a1.6 1.6 0 012.6-1.8L8 15"/></svg>',
+  nariz:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3c-1 4-3 8-4 11a3 3 0 002 4h4a3 3 0 002-4M9 18c.5 1.2 1.6 2 3 2s2.5-.8 3-2"/><path d="M4 8c2 0 3 1 3 2M20 8c-2 0-3 1-3 2" opacity=".6"/></svg>',
+  lupa:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="6"/><path d="M14.5 14.5L20 20"/></svg>' };
+async function objeto(){ capitulo("CAPÍTULO 1","Investigar o objeto"); lanterna(false);
+  await GL.mostra({img:"close", dep:"p_y", noite:0, z:1}); V.fade=0; await GL.anima({fade:1},700);
+  await dialogo(null, [["zeca","É só um prendedor de roupa?"],["bento","Não sei. Quem investiga não adivinha: observa."],["cora","Usa os sentidos. Toca, cheira, e olha de pertinho com a lupa."]]);
+  await anota("uso","Prendedor de roupa?",{estado:"hip"});
+  const fer=$("#ferr"); fer.innerHTML = [["mao","TOCAR"],["nariz","CHEIRAR"],["lupa","LUPA"]].map(([k,t])=>`<button data-f="${k}">${ICO[k]}${t}</button>`).join(""); fer.classList.add("vis");
+  missao("Escolhe um sentido e toca no objeto.");
+  const feitos = {}; let sel = null;
+  $$("button",fer).forEach(b => b.onclick = () => { audioOk(); sel=b.dataset.f; $$("button",fer).forEach(x=>x.classList.toggle("sel",x===b)); missao(sel==="lupa"?"Passa a lupa nas três partes gastas (os círculos).":"Agora toca no objeto."); if(sel==="lupa") mostraMarcas(); });
+  const MARCAS = [{u:.579,v:.275,mem:"lembra0"},{u:.436,v:.459,mem:"lembra1"},{u:.532,v:.545,mem:"lembra2"}]; const esfregado=[0,0,0], feito=[0,0,0]; let aneis=[];
+  function mostraMarcas(){ aneis.forEach(a=>a.remove()); aneis = MARCAS.map((m,i)=>{ const a=marcaEm(m.u,m.v, feito[i]?"":"anel",0,.11); a.style.aspectRatio="1"; if(feito[i]){ a.style.cssText+=`;border-radius:50%;border:4px solid #ffd896;background:url(${IMG[m.mem]}) center/cover;box-shadow:0 0 24px #ffd89699`; } return a; }); }
+  const noObjeto = (u,v) => u>.27&&u<.66&&v>.1&&v<.9;
+  await new Promise(res => {
+    const verifica = async () => { if(feitos.mao&&feitos.nariz&&feitos.lupa){ especial=null; aoTocar=null; res(); } };
+    aoTocar = async (u,v) => { if(!sel){ balao("cora","Escolhe primeiro um sentido lá embaixo.",2400); return; } if(!noObjeto(u,v)) return;
+      if(sel==="mao" && !feitos.mao){ feitos.mao=1; sfx("x_corda",.3); fer.classList.remove("vis"); await cartaoObs({titulo:"TOCAR", texto:"Liso, leve e duro. É madeira.", img:"close", campo:"material", errado:"Essa pista fala do material. Do que é feito?"}); await anota("material","Madeira",{estado:"ok",prova:"close"}); fer.classList.add("vis"); $('[data-f="mao"]',fer).classList.add("feito"); verifica(); }
+      else if(sel==="nariz" && !feitos.nariz){ feitos.nariz=1; sfx("x_ondas",.3); fer.classList.remove("vis"); await cartaoObs({titulo:"CHEIRAR", texto:"Cheiro de sal. Cheiro de mar.", img:"lembra0", campo:"cheiro", errado:"Essa pista fala de cheiro."}); await anota("cheiro","Sal: esteve no mar",{estado:"ok",prova:"lembra0"}); fer.classList.add("vis"); $('[data-f="nariz"]',fer).classList.add("feito"); verifica(); } };
+    let ult=null;
+    especial = { down:e=>{ if(sel!=="lupa"||feitos.lupa) return false; ult=[e.clientX,e.clientY]; },
+      move:e=>{ if(!ult) return; const d=Math.hypot(e.clientX-ult[0],e.clientY-ult[1]); ult=[e.clientX,e.clientY]; const [u,v]=GL.px2uv(e.clientX,e.clientY);
+        MARCAS.forEach((m,i)=>{ if(feito[i]) return; if(Math.hypot(u-m.u,(v-m.v)*.56)<.07){ esfregado[i]+=d/5; if(esfregado[i]>=100){ feito[i]=1; sfx("x_acha"); mostraMarcas(); balao(["cora","bento","zeca"][i], ["Uma lembrança: sal secando na madeira de um barco.","Outra: mãos segurando uma corda com força.","E essa: alguém entregando o objeto para um menino."][i], 3600);
+          if(feito.every(Boolean)) setTimeout(async()=>{ feitos.lupa=1; fer.classList.remove("vis"); await cartaoObs({titulo:"LUPA", texto:"Gasto por dentro das duas hastes: apertava alguma coisa macia.", img:"close", campo:"marcas", errado:"Essa pista fala das partes gastas."}); await anota("marcas","Por dentro das hastes: apertava algo macio",{estado:"ok",prova:"close"}); fer.classList.add("vis"); $('[data-f="lupa"]',fer).classList.add("feito"); verifica(); }, 3800); } } }); },
+      up:()=>{ ult=null; } };
+    window.JOGO_OBJ = async () => { feito.fill(1); feitos.lupa=feitos.mao=feitos.nariz=1; for(const [c,v,p] of [["material","Madeira","close"],["cheiro","Sal: esteve no mar","lembra0"],["marcas","Por dentro das hastes: apertava algo macio","close"]]){ E.ficha[c]={v,estado:"ok",prova:p}; } salva(); verifica(); };
+  });
+  fer.classList.remove("vis"); aneis.forEach(a=>a.remove()); missao("");
+  await dialogo(null, [["cora","Madeira, sal de mar, e gasto por dentro… Prendedor de roupa não pega mar."],["bento","Ainda é só uma hipótese. Pra saber, precisa de prova."],["zeca","Gente… tá ficando quente."]]);
+  missao("Segura o dedo em cima do objeto.");
+  await new Promise(res => { let t0=0, raf=0; const cx2=$("#cv2"), g=cx2.getContext("2d");
+    const pinta = k => { cx2.width=innerWidth; cx2.height=innerHeight; const [x,y]=GL.uv2px(.5,.42); const gr=g.createRadialGradient(x,y,10,x,y,Math.max(innerWidth,innerHeight)*.7*k+40); gr.addColorStop(0,`rgba(255,200,110,${.85*k})`); gr.addColorStop(1,"rgba(255,200,110,0)"); g.fillStyle=gr; g.fillRect(0,0,innerWidth,innerHeight); };
+    especial = { down:e=>{ t0=performance.now(); sfx("x_coracao",.5); const f=t=>{ const k=(t-t0)/2600; pinta(Math.min(1,k)); if(k>=1){ especial=null; g.clearRect(0,0,innerWidth,innerHeight); res(); } else raf=requestAnimationFrame(f); }; raf=requestAnimationFrame(f); }, move:()=>{}, up:()=>{ if(especial){ cancelAnimationFrame(raf); g.clearRect(0,0,innerWidth,innerHeight); balao("cora","Não solta! Segura mais um pouco.",2200); } } };
+    window.JOGO_SEGURA = () => { especial=null; res(); }; });
+  missao(""); await clarao(); }
+
+/* --- o barco: interrogar a tripulacao --- */
+const TRIP = [
+  {r:N(255,240,405,450), q:"tripulante", t:"Khamis? Procura o mais novo do barco."},
+  {r:N(500,150,655,330), q:"tripulante", t:"O Khamis nunca larga a corda dele. Já tá toda gasta."},
+  {r:N(275,430,375,560), q:"tripulante", t:"Eu não sou o Khamis! Ele usa um pano vermelho na cabeça."},
+  {r:N(165,495,285,640), q:"velho", t:"O Khamis não mergulha. Ele é o saib: segura a corda."},
+  {r:N(450,560,555,710), q:"cozinheiro", t:"Eu cuido da comida! O Khamis tá ali perto das ostras."},
+  {r:N(875,375,965,525), q:"velho", t:"Shhh. Tô remendando a rede. Pergunta pro capitão."},
+  {r:N(990,195,1080,415), q:"capitao", t:"Sou o nakhoda, o capitão. Achem o Khamis: o mergulhador precisa dele."},
+  {r:N(1075,215,1195,410), q:"mergulhador", t:"Eu mergulho. E o meu parceiro segura a minha corda."} ];
+async function barco(){ capitulo("CAPÍTULO 2","O barco das pérolas"); ambiente("x_ondas",.35); musica("m_barco",.35);
+  await GL.mostra({img:"sala2_conves", dep:"p_sala2_conves", z:1.25}); V.fade=0; GL.anima({fade:1},900); await GL.anima({z:1},2200);
+  await dialogo(null, [["bento","Gente… isso aqui não é mais a loja."],["bento","Olha a apostila: Dubai vivia de pérolas antes do petróleo. É um barco de pérolas!"],["cora","O cliente disse que o objeto era do avô dele, Khamis. Vamos interrogar a tripulação."]]);
+  missao("Toca nas pessoas para perguntar. Quem é o Khamis?");
+  $("#lista").innerHTML = `<div class="pista"><img src="${IMG.r_khamis}" alt="" style="border-radius:50%"><p>Quem é o Khamis? Pergunte à tripulação.</p></div>`;
+  let ouvidas=0; let bal=null;
+  await new Promise(res => { aoTocar = (u,v) => { const k=ALVOS.sala2.khamis; if(u>k[0]-.01&&u<k[0]+k[2]+.01&&v>k[1]&&v<k[1]+k[3]){ if(ouvidas<2){ balao("cora","Será que é ele? Pergunta pra mais gente antes, pra ter prova.",3000); ouvidas++; return; } aoTocar=null; sfx("x_acha"); res(); return; }
+      for(const t of TRIP){ const r=t.r; if(u>r[0]&&u<r[0]+r[2]&&v>r[1]&&v<r[1]+r[3]){ ouvidas++; if(bal) bal.remove(); bal=document.createElement("div"); bal.className="fala-tri"; bal.innerHTML=`<b>${NOME[t.q]}</b>${t.t}`; presoNaCena(bal, r[0]+r[2]/2, r[1]+.01); fala(t.t,t.q); sfx("x_corda",.2); return; } }
+      marcaEm(u,v,"erro",500); };
+    window.JOGO_KHAMIS = () => { aoTocar=null; res(); }; });
+  if(bal) bal.remove(); tiraLista(); missao("");
+  await dialogo(null, [["khamis","Vocês caíram do céu? Que bom. Eu preciso de ajuda."],["khamis","Eu sou o saib: seguro a corda do mergulhador. Quando ele puxa forte, eu puxo ele de volta."],["zeca","Então você não mergulha?"],["khamis","Ainda não. E o kit dele sumiu nessa bagunça."]]); }
+
+const ITENS2 = [
+  {id:"pedra", icone:"i_pedra", pista:"Pesada, pra descer rápido: entre os potes de barro.", dica:"Os potes de barro ficam embaixo, à esquerda."},
+  {id:"cesto", icone:"i_cesto", pista:"Pra guardar as ostras: na sombra do toldo.", dica:"O toldo é o pano grande, à direita."},
+  {id:"dedeiras", icone:"i_dedeira_a", pista:"Protegem os dedos: perdidas entre as ostras.", dica:"Procura no monte de ostras perto da borda direita."},
+  {id:"fitaam", icone:"i_fitaam_novo", pista:"Pequeno e cor de mel: em cima do baú.", dica:"Tem um baú vermelho no meio do barco."} ];
+async function kit(){ capitulo("CAPÍTULO 2","O kit do mergulhador");
+  if(!V.ok || GL.V.iw!==2560) await GL.mostra({img:"sala2_conves", dep:"p_sala2_conves", z:1}); V.fade=1;
+  lista(ITENS2); missao("Ache o kit do mergulhador. As pistas estão lá embaixo.");
+  await procura({sala:"sala2", itens:ITENS2, dicaQuem:"khamis", extras:{perola:["cora","Uma pérola solta no meio das ostras!"], dom:["zeca","Dom?! Até aqui você dorme?"]},
+    falas:{pedra:["khamis","A pedra leva ele rápido pro fundo."], cesto:["khamis","O cesto é pras ostras."], dedeiras:["khamis","Pra não cortar os dedos nas conchas."], fitaam:["zeca","Ei! É igual ao nosso! Mas novinho."]}, errado:["khamis","Aí não tem nada do kit."]});
+  tiraLista(); missao(""); }
+
+/* --- a prova: o prendedor no nariz --- */
+async function prova(){ capitulo("CAPÍTULO 2","A prova");
+  await GL.mostra({img:"nariz", dep:"p_y", z:1}); V.fade=0; await GL.anima({fade:1},700);
+  await dialogo(null, [["cora","Temos uma hipótese: prendedor de roupa. Agora é testar."],["mergulhador","Me passa o meu… vocês sabem onde vai?"]]);
+  missao("Arrasta o prendedor até onde ele deve ficar.");
+  $("#lista").innerHTML = `<div class="pista ok arrasta" id="arrF"><img src="${IMG.i_fitaam_novo}" alt=""><p>O prendedor novo</p></div>`;
+  const NARIZ=[.61,.45];
+  await new Promise(res => { const k=$("#arrF"); let fan=null;
+    k.onpointerdown = e => { k.setPointerCapture(e.pointerId); fan=document.createElement("img"); fan.src=IMG.i_fitaam_novo; Object.assign(fan.style,{position:"fixed",width:"86px",zIndex:60,pointerEvents:"none",left:e.clientX-43+"px",top:e.clientY-43+"px"}); document.body.append(fan); };
+    k.onpointermove = e => { if(!fan) return; fan.style.left=e.clientX-43+"px"; fan.style.top=e.clientY-43+"px"; };
+    k.onpointerup = e => { if(!fan) return; fan.remove(); fan=null; const [u,v]=GL.px2uv(e.clientX,e.clientY);
+      if(Math.hypot(u-NARIZ[0],(v-NARIZ[1])*.56)<.06) res();
+      else if(u>.45&&u<.8&&v>.6) balao("zeca","Na roupa dele? Ele quase não tem roupa!",2600);
+      else if(u>.45&&u<.8&&v<.35) balao("bento","No cabelo? Hmm. Onde a água entra quando a gente mergulha?",3000);
+      else balao("cora","Pensa: as hastes apertavam alguma coisa macia. E onde a água entra?",3200); };
+    window.JOGO_NARIZ = res; });
+  tiraLista(); missao(""); sfx("x_acha");
+  const p=document.createElement("img"); p.src=IMG.i_fitaam_novo; presoNaCena(p, NARIZ[0], NARIZ[1]-.01, .05); p.style.transform="translate(-50%,-50%) rotate(180deg)";
+  await dialogo(null, [["mergulhador","Isso. Fecha o nariz, pra água não entrar."],["cora","Prova encontrada. Prendedor de roupa: riscado!"]]);
+  p.remove();
+  await anota("uso","Fechar o nariz do mergulhador, pra água não entrar",{estado:"ok",risca:true,prova:"nariz"});
+  await anota("dono","O mergulhador usava. O Khamis era o saib, o parceiro da corda.",{estado:"hip",risca:true,prova:"r_khamis"});
+  await dialogo(null, [["khamis","Agora o nosso sinal. Quando o fôlego acaba, ele dá um puxão forte na corda. E eu puxo."],["khamis","Mostra pra mim: puxa a corda pra baixo, forte!"]]);
+  await puxaoForte("Puxa a corda pra baixo, com força.", null);
+  await dialogo(null, [["khamis","Isso! Não esquece."],["khamis","Toma, come. É uma tâmara."],["zeca","É bala?"],["bento","É basicamente uma uva-passa."]]); }
+
+/* gesto: puxao forte (arrastar pra baixo rapido) */
+function puxaoForte(msg, zona){ return new Promise(res => { missao(msg);
+  const cx2=$("#cv2"), g=cx2.getContext("2d"); let off=0, ini=null;
+  const corda = () => { cx2.width=innerWidth; cx2.height=innerHeight; if(zona) return; const x=innerWidth*.5; g.lineCap="round"; g.strokeStyle="#0006"; g.lineWidth=34; g.beginPath(); g.moveTo(x+4,0); g.lineTo(x+4,innerHeight); g.stroke(); g.strokeStyle="#c9a86a"; g.lineWidth=28; g.beginPath(); g.moveTo(x,0); g.lineTo(x,innerHeight); g.stroke(); g.strokeStyle="#e8d3a2"; g.lineWidth=6; g.setLineDash([10,14]); g.lineDashOffset=-off; g.beginPath(); g.moveTo(x-8,0); g.lineTo(x+8,innerHeight); g.stroke(); g.setLineDash([]); };
+  if(!zona){ corda(); desenhaCv2=corda; }
+  const dentro = (x) => zona ? zona(x) : Math.abs(x-innerWidth*.5)<70;
+  especial = { down:e=>{ if(!dentro(e.clientX, e.clientY)) return false; ini={y:e.clientY,t:performance.now()}; }, move:e=>{ if(!ini) return; off=e.clientY-ini.y; if(!zona) corda(); },
+    up:e=>{ if(!ini) return; const dy=e.clientY-ini.y, dt=performance.now()-ini.t; ini=null; off=0; if(!zona) corda();
+      if(dy>innerHeight*.22 && dt<1600){ sfx("x_corda",.9); especial=null; desenhaCv2=null; g.clearRect(0,0,innerWidth,innerHeight); missao(""); res(); }
+      else if(dy>20){ sfx("x_corda",.4); balao("khamis","Isso foi uma puxadinha. Puxa forte e rápido, até lá embaixo!",2800); } } };
+  window.JOGO_PUXAO = () => { especial=null; desenhaCv2=null; g.clearRect(0,0,innerWidth,innerHeight); missao(""); res(); };
+}); }
+
+/* --- o fundo do mar: o tempo do folego --- */
+async function fundo(){ capitulo("CAPÍTULO 3","Um minuto lá embaixo"); ambiente("x_fundo",.4); musica("m_fundo",.35);
+  await GL.mostra({img:"sala3_fundo", dep:"p_sala3_fundo", agua:1, z:1.2}); V.fade=0; GL.anima({fade:1},900); await GL.anima({z:1},1800);
+  await dialogo(null, [["cora","A gente tá vendo pelos olhos dele, lá no fundo."],["zeca","Quanto tempo ele aguenta sem respirar?"],["khamis","Mais ou menos um minuto. Ele treinou a vida inteira. Vocês não precisam tentar!"],["cora","Olha o relógio. As ostras parecem pedras: toca nelas."]]);
+  const OST = Object.keys(ALVOS.sala3).filter(k=>k.startsWith("ostra")); const PRECISA=5; const peg={}; let cesto=0, seg=0, subindo=false, melhor=0;
+  $("#lista").innerHTML = `<div class="pista ok"><img src="${IMG.i_cesto}" alt=""><p>Cesto: <b id="cCesto">0</b> de ${PRECISA} ostras</p></div><div class="pista ok" style="background:#d9eef3"><img src="${IMG.r_mergulhador}" alt="" style="border-radius:50%"><p>Tempo sem respirar: <b id="cSeg">0</b> s</p></div><div class="extra"><img src="${IMG.i_perola}" alt=""><span id="cPer">${Object.keys(E.perolas).length}/3</span></div>`;
+  const spr=document.createElement("img"); spr.src=IMG.s_nada; spr.style.transition="left 1.4s ease-in-out, top 1.4s ease-in-out"; presoNaCena(spr,.42,.36,.15);
+  const tk = setInterval(()=>{ if(subindo) return; seg++; melhor=Math.max(melhor,seg); const c=$("#cSeg"); if(c) c.textContent=seg; if(seg===45) balao("khamis","Já tá perto de um minuto! Quando quiser subir: puxão forte na corda.",4000); if(seg>=70) sobe(true);
+    if(Math.random()<.3){ spr.dataset.u=.25+Math.random()*.45; spr.dataset.v=.28+Math.random()*.2; } }, 1000);
+  const CORDA=[.505,0,.06,.52];
+  let resolve; const fim = new Promise(r=>resolve=r);
+  async function sobe(sozinho){ if(subindo) return; subindo=true; sfx("x_respira",.8); if(sozinho) balao("khamis","Senti a corda parada e puxei sozinho. Da próxima vez, puxão forte!",4000); else balao("khamis","Puxão forte! Puxando!",2200);
+    await espera(2200); if(cesto>=PRECISA){ clearInterval(tk); especial=null; resolve(); return; } seg=0; const c=$("#cSeg"); if(c) c.textContent=0; subindo=false; balao("mergulhador","Respirei. Descendo de novo.",2000); }
+  aoTocar = (u,v) => { if(subindo) return;
+    for(const k of OST){ const r=ALVOS.sala3[k]; if(!peg[k] && u>r[0]-.012&&u<r[0]+r[2]+.012&&v>r[1]-.02&&v<r[1]+r[3]+.02){ peg[k]=1; cesto++; sfx("x_acha"); marcaEm(r[0]+r[2]/2,r[1]+r[3]/2,"achou",900,r[2]*1.8).style.aspectRatio="1"; $("#cCesto").textContent=cesto; if(cesto===1) balao("zeca","Achei uma! Parecia pedra mesmo.",2400); if(cesto>=PRECISA){ balao("cora","Cesto cheio! Agora o sinal: puxão forte na corda.",4000); missao("Puxão forte na corda: arrasta pra baixo, rápido."); } return; } }
+    const r=ALVOS.sala3.perola; if(r && !E.perolas.sala3 && u>r[0]-.01&&u<r[0]+r[2]+.01&&v>r[1]-.02&&v<r[1]+r[3]+.02){ E.perolas.sala3=1; salva(); sfx("x_acha"); balao("cora","Uma pérola de verdade, solta na areia!",3000); $("#cPer").textContent=Object.keys(E.perolas).length+"/3"; return; }
+    marcaEm(u,v,"erro",500); };
+  let ini=null;
+  especial = { down:e=>{ const [u,v]=GL.px2uv(e.clientX,e.clientY); if(!(u>CORDA[0]-.03&&u<CORDA[0]+CORDA[2]+.03&&v<CORDA[3])) return false; ini={y:e.clientY,t:performance.now()}; }, move:()=>{},
+    up:e=>{ if(!ini) return; const dy=e.clientY-ini.y, dt=performance.now()-ini.t; ini=null; if(dy>innerHeight*.2&&dt<1600){ sfx("x_corda",.9); sobe(false); } else if(dy>15) balao("khamis","Foi fraquinho. Puxão forte e rápido!",2400); } };
+  missao("Toca nas ostras. Quando quiser subir: puxão forte na corda.");
+  window.JOGO_FUNDO = () => { OST.slice(0,PRECISA).forEach(k=>peg[k]=1); cesto=PRECISA; melhor=Math.max(melhor,58); sobe(false); };
+  await fim; spr.remove(); tiraLista(); missao("");
+  await anota("folego",`Ficava cerca de 1 minuto sem respirar (aqui: ${Math.max(melhor,1)} segundos). A água não podia entrar no nariz.`,{estado:"ok",prova:"sala3_fundo"});
+  await GL.mostra({img:"sala2_conves", dep:"p_sala2_conves", z:1});
+  await dialogo(null, [["khamis","Cinco ostras! A temporada grande vai de junho a setembro. Quatro meses no mar."],["khamis","Hoje é o último mergulho. Quando as pérolas vendem, a cidade inteira come."],["mergulhador","Último mergulho…"]]); }
+
+/* --- o no: para, olha primeiro --- */
+async function no(){ capitulo("CAPÍTULO 4","O nó"); ambiente("x_fundo",.4); musica("m_no",.45); sfx("x_coracao",.6);
+  await GL.mostra({img:"sala4_no", dep:"p_sala4_no", agua:.7, z:1}); GL.foca(.08,0,.6,.98); V.fade=0; await GL.anima({fade:1},700);
+  const P=[[.47,0],[.465,.1],[.44,.2],[.40,.29],[.33,.32],[.26,.33],[.21,.38],[.205,.45],[.23,.5]], NO=[.23,.5];
+  const am=[]; for(let i=0;i<P.length-1;i++) for(let t=0;t<1;t+=.05) am.push([P[i][0]+(P[i+1][0]-P[i][0])*t, P[i][1]+(P[i+1][1]-P[i][1])*t]); am.push(P[P.length-1]);
+  const spr=document.createElement("img"); spr.src=IMG.s_preso; spr.style.filter="brightness(.6) saturate(.7) hue-rotate(-15deg)"; presoNaCena(spr,.255,.77,.085);
+  let alc=0, fase="segue", voltas=0, ang=null, aperto=0; const cx2=$("#cv2"), g=cx2.getContext("2d");
+  const desenha = () => { cx2.width=innerWidth; cx2.height=innerHeight; const pts=am.map(p=>GL.uv2px(...p)); const s=Math.max(innerWidth/V.iw, innerHeight/V.ih)*V.z, w=Math.max(9, 12*s*1.2);
+    g.lineCap="round"; g.lineJoin="round"; const linha=(c,lw,dx=0,dy=0,dash)=>{ g.strokeStyle=c; g.lineWidth=lw; g.setLineDash(dash||[]); g.beginPath(); pts.forEach((p,i)=>i?g.lineTo(p[0]+dx,p[1]+dy):g.moveTo(p[0]+dx,p[1]+dy)); const [hx,hy]=GL.uv2px(.272,.585); g.lineTo(hx+dx,hy+dy); g.stroke(); g.setLineDash([]); };
+    linha("#0007",w+4,3,5); linha("#a8894f",w); linha("#e2cc98",w*.35,0,0,[w*.8,w*.9]);
+    if(alc>0){ g.strokeStyle="#ffd896"; g.shadowColor="#ffd896"; g.shadowBlur=20; g.lineWidth=w*.55; g.beginPath(); pts.slice(0,alc+1).forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p)); g.stroke(); g.shadowBlur=0; }
+    const [nx,ny]=GL.uv2px(...NO); const r=w*1.6*(1+aperto*.25); g.fillStyle=fase==="desenrola"?"#ffd896":(aperto?"#c0532f":"#8a6b3a"); g.beginPath(); g.arc(nx,ny,r,0,7); g.fill(); g.strokeStyle="#0008"; g.lineWidth=3; g.stroke();
+    if(fase==="segue"&&alc===0){ const [sx,sy]=pts.find(p=>p[1]>40)||pts[2]; g.strokeStyle="#fff"; g.lineWidth=3; g.setLineDash([6,6]); g.beginPath(); g.arc(sx,sy,30,0,7); g.stroke(); g.setLineDash([]); }
+    if(fase==="desenrola"){ g.strokeStyle="#fffc"; g.lineWidth=3; g.setLineDash([10,8]); g.beginPath(); g.arc(nx,ny,r*4,0,7); g.stroke(); g.setLineDash([]); g.fillStyle="#fff"; g.font="700 20px Baloo"; g.textAlign="center"; g.fillText("↻ "+Math.min(2,Math.floor(voltas))+" / 2", nx, ny-r*4.6); } };
+  desenhaCv2 = desenha;
+  await dialogo(null, [["bento","Por que ele não sobe?"],["zeca","Puxa! Puxa!"],["cora","Para. Olha primeiro."]]);
+  missao("Segue a corda com o dedo, de cima até onde ela prendeu.");
+  const bP=document.createElement("button"); bP.className="botao"; bP.textContent="PUXAR!"; Object.assign(bP.style,{position:"fixed",right:"16px",bottom:"calc(18px + env(safe-area-inset-bottom))",zIndex:25}); document.body.append(bP);
+  bP.onclick = () => { if(fase==="solto") return; sfx("x_corda",.7); aperto=Math.min(3,aperto+1); balao("cora", fase==="segue"?"Para! Puxar sem olhar aperta o nó. Segue a corda com o dedo.":"Ainda não! Primeiro solta o nó com voltinhas.", 3200); };
+  await new Promise(res => { const tol=()=>Math.max(44, .05*V.iw*Math.max(innerWidth/V.iw, innerHeight/V.ih)*V.z);
+    especial = { down:()=>{}, move:e=>{
+      if(fase==="segue"){ if(alc===0){ for(let k=0;k<am.length*.5;k++){ const [px,py]=GL.uv2px(...am[k]); if(py>=0 && Math.hypot(e.clientX-px,e.clientY-py)<tol()){ alc=k; break; } } } for(let k=alc+1;k<Math.min(alc+7,am.length);k++){ const [px,py]=GL.uv2px(...am[k]); if(Math.hypot(e.clientX-px,e.clientY-py)<tol()) alc=k; } if(alc>=am.length-1){ fase="desenrola"; sfx("x_acha"); balao("cora","Ali! A corda enroscou na pedra.",3000); missao("Faz voltinhas em volta do nó para soltar."); } }
+      else if(fase==="desenrola"){ const [nx,ny]=GL.uv2px(...NO); const a=Math.atan2(e.clientY-ny,e.clientX-nx), d=Math.hypot(e.clientX-nx,e.clientY-ny); if(d<Math.max(170,innerWidth*.18)&&d>8){ if(ang!==null){ let da=a-ang; if(da>Math.PI) da-=2*Math.PI; if(da<-Math.PI) da+=2*Math.PI; voltas+=Math.abs(da)/(2*Math.PI); } ang=a; if(voltas>=2){ fase="solto"; especial=null; res(); } } else ang=null; } },
+      up:()=>{ ang=null; } };
+    window.JOGO_NO = () => { especial=null; fase="solto"; res(); }; });
+  bP.remove(); desenhaCv2=null; g.clearRect(0,0,innerWidth,innerHeight); spr.remove(); missao(""); sfx("x_acha");
+  balao("khamis","Solta! Dá corda pra ele!",2400); await espera(2200);
+  // todo mundo puxa
+  await new Promise(res => { const d=$("#dlg"); d.classList.add("vis"); d.classList.remove("narra"); d.classList.add("semrt"); d.style.background="#000"; $$(".bar",d).forEach(b=>b.style.display=""); const bg=$(".bg",d); bg.style.backgroundImage=`url(${IMG.puxa})`; bg.style.opacity=.3; $(".q",d).textContent="Khamis"; const t=$(".t",d); t.dataset.full=""; let f=0;
+    const m=()=>{ t.innerHTML=`<b>Agora puxa todo mundo!</b> Toca rápido, muitas vezes!<div style="height:22px;background:#fff2;border-radius:11px;margin-top:10px;overflow:hidden"><div style="height:100%;width:${f}%;background:linear-gradient(90deg,#f2b65a,#ffd896)"></div></div>`; bg.style.opacity=.3+f/150; };
+    m(); fala("Agora puxa todo mundo!","khamis"); const dec=setInterval(()=>{ f=Math.max(0,f-2); m(); },300);
+    d.onclick=()=>{ audioOk(); sfx("x_corda",.5); f+=8; m(); if(f>=100){ clearInterval(dec); d.onclick=null; bg.style.opacity=1; sfx("x_respira",.9); setTimeout(()=>{ d.classList.remove("vis"); d.classList.remove("semrt"); res(); },1500); } };
+    window.JOGO_PUXA = () => { f=99; d.onclick(); }; });
+  await dialogo("puxa", [["mergulhador","Respira…"],["khamis","Respira!"],["cora","Ele só sobe porque alguém lá em cima segurou firme."]]);
+  await anota("dupla","Em dupla: o mergulhador desce, o saib segura a corda e puxa de volta",{estado:"ok",prova:"puxa"}); }
+
+/* --- amanhecer: a promessa --- */
+async function amanhecer(){ capitulo("CAPÍTULO 5","A promessa"); musica("m_fim",.4); ambiente("x_ondas",.25);
+  await dialogo("amanhecer", [["mergulhador","Você segurou firme, Khamis."],["mergulhador","Guarda isso pra mim… até o verão."],["khamis","Até o verão."],["zeca","É a voz do começo!"],["cora","Então não era do Khamis. Era do parceiro dele. O Khamis guardou pra ele."]]);
+  await anota("dono","Do mergulhador, parceiro do Khamis. O Khamis guardou pra ele.",{estado:"ok",risca:true,prova:"amanhecer"});
+  await anota("guardado","Uma promessa: “guarda pra mim até o verão”",{estado:"ok",prova:"amanhecer",extra:"E por que o pai do cliente guardou tantos anos? Ainda não sabemos."});
+  await clarao(); }
+
+/* --- ontem e hoje: mudancas e permanencias --- */
+const CARTAS = [["Prédios altos de vidro","mudou","Olha o céu atrás das casas, hoje."],["Bandeira dos Emirados (o país nasceu em 1971)","mudou","Em 1920 tinha bandeira ali?"],["Luz elétrica nas ruas","mudou","Procura os postes com luz, hoje."],["O mesmo rio, o Creek","ficou","A água está nas duas imagens?"],["Barcos de madeira atravessando","ficou","Tem barco de madeira nas duas?"],["Casas antigas com torres de vento","ficou","Olha as torrezinhas quadradas à esquerda, nas duas."]];
+async function ontemHoje(){ capitulo("CAPÍTULO 5","Ontem e hoje"); const t=$("#oh"); $(".ontem",t).src=IMG.ontem; $(".hoje",t).src=IMG.hoje; t.classList.add("vis"); missao("");
+  await dialogo(null, [["bento","Voltamos! Mas espera: a apostila tem Dubai em 1920 e Dubai hoje, do mesmo lugar."],["vo","O petróleo foi achado em Dubai em 1966. Antes disso, quem sustentava a cidade eram as pérolas."],["cora","Vamos comparar: o que mudou e o que continua igual?"]]);
+  const cena=$("#ohCena"); let arr=false; const poe=x=>{ const r=cena.getBoundingClientRect(); cena.style.setProperty("--x", Math.max(0,Math.min(100,(x-r.left)/r.width*100))+"%"); };
+  cena.onpointerdown=e=>{ cena.setPointerCapture(e.pointerId); arr=true; poe(e.clientX); }; cena.onpointermove=e=>{ if(arr) poe(e.clientX); }; cena.onpointerup=()=>{ arr=false; };
+  const box=$("#ohCartas"); box.innerHTML = CARTAS.map((c,i)=>`<div class="cart" data-i="${i}">${c[0]}</div>`).join(""); $$(".col",t).forEach(c=>c.querySelectorAll(".cart").forEach(x=>x.remove()));
+  await new Promise(res => { let feitas=0;
+    $$(".cart",box).forEach(el => { let o=null, ph=null; const i=+el.dataset.i;
+      el.onpointerdown=e=>{ el.setPointerCapture(e.pointerId); const r=el.getBoundingClientRect(); o=[e.clientX-r.left,e.clientY-r.top]; ph=el.cloneNode(true); ph.style.visibility="hidden"; el.after(ph); Object.assign(el.style,{position:"fixed",left:r.left+"px",top:r.top+"px",zIndex:60}); };
+      el.onpointermove=e=>{ if(!o) return; el.style.left=e.clientX-o[0]+"px"; el.style.top=e.clientY-o[1]+"px"; $$(".col",t).forEach(c=>{ const r=c.getBoundingClientRect(); c.classList.toggle("alvo", e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom); }); };
+      el.onpointerup=e=>{ if(!o) return; o=null; $$(".col",t).forEach(c=>c.classList.remove("alvo")); const col=$$(".col",t).find(c=>{ const r=c.getBoundingClientRect(); return e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom; }); el.style.cssText=""; ph.remove();
+        if(!col) return; if(col.dataset.c===CARTAS[i][1]){ el.classList.add("ok"); el.onpointerdown=null; col.append(el); sfx("x_acha"); E.oh[i]=1; salva(); if(++feitas===CARTAS.length) setTimeout(res,900); } else { sfx("x_corda",.3); balao("cora",CARTAS[i][2],3200); } };
+    });
+    window.JOGO_OH = () => { $$(".cart",box).forEach(el=>{ const i=+el.dataset.i; el.classList.add("ok"); $(`.col[data-c="${CARTAS[i][1]}"]`,t).append(el); }); res(); }; });
+  t.classList.remove("vis");
+  await anota("onde","No Golfo, perto de Dubai, por volta de 1920. Antes do petróleo (1966), Dubai vivia das pérolas.",{estado:"ok",risca:true,prova:"ontem",extra:"Mudou: os prédios, a bandeira, a luz. Continua: o rio, os barcos de madeira, as casas antigas."}); }
+
+/* --- desenho e entrega --- */
+function desenho(){ return new Promise(async res => { const t=$("#desenho"); t.classList.add("vis"); const c=$("#cvDes"), g=c.getContext("2d"); const guia=new Image(); guia.src=IMG.i_fitaam_novo; await new Promise(r=>{ guia.onload=r; guia.onerror=r; });
+  g.fillStyle="#fbf7ee"; g.fillRect(0,0,c.width,c.height); g.globalAlpha=.13; const k=Math.min(c.width*.7/guia.width, c.height*.8/guia.height); g.drawImage(guia,(c.width-guia.width*k)/2,(c.height-guia.height*k)/2,guia.width*k,guia.height*k); g.globalAlpha=1;
+  let cor="#3a3a3a", ant=null, n=0; const bt=$("#bDesPronto");
+  $$(".cores button",t).forEach(b=>b.onclick=()=>{ cor=b.dataset.c; $$(".cores button",t).forEach(x=>x.classList.toggle("sel",x===b)); });
+  const pos=e=>{ const r=c.getBoundingClientRect(); return [(e.clientX-r.left)*c.width/r.width,(e.clientY-r.top)*c.height/r.height]; };
+  c.onpointerdown=e=>{ c.setPointerCapture(e.pointerId); ant=pos(e); }; c.onpointermove=e=>{ if(!ant) return; const p=pos(e); g.strokeStyle=cor; g.lineWidth=cor==="#fbf7ee"?40:9; g.lineCap="round"; g.beginPath(); g.moveTo(...ant); g.lineTo(...p); g.stroke(); ant=p; if(++n>40){ bt.disabled=false; bt.style.opacity=1; } }; c.onpointerup=()=>{ ant=null; };
+  bt.onclick=()=>{ E.desenho=c.toDataURL("image/jpeg",.7); salva(); t.classList.remove("vis"); res(); }; }); }
+async function volta(){ capitulo("CAPÍTULO 6","De volta à loja"); musica("m_fim",.35); ambiente(null);
+  await GL.mostra({img:"sala1_loja", dep:"p_sala1_loja", noite:0, z:1}); lanterna(false); V.fade=1;
+  await dialogo(null, [["zeca","Vô! Eu sei o que é!"],["vo","Então põe na ficha. Todo objeto de museu tem um desenho."]]);
+  await desenho(); await anota("desenho","",{});
+  const d=$("#dlg"); let ov=document.createElement("img"); Object.assign(ov.style,{position:"absolute",transform:"rotate(-1.5deg)",pointerEvents:"none",background:"#fbf7ee",objectFit:"contain",zIndex:0}); ov.src=E.desenho; d.insertBefore(ov,$(".bar.bt",d));
+  const pos=()=>{ const W=innerWidth,H=innerHeight,s=Math.max(W/1600,H/893),iw=1600*s,ih=893*s,ox=(W-iw)*.62,oy=(H-ih)/2; Object.assign(ov.style,{left:ox+.59*iw+"px",top:oy+.40*ih+"px",width:.078*iw+"px",height:.215*ih+"px"}); };
+  $(".bg",d).style.backgroundPosition="62% 50%"; $(".bg",d).style.animation="none"; pos(); addEventListener("resize",pos);
+  await dialogo("entrega", [["zeca","É de um mergulhador de pérolas. Fechava o nariz pra água não entrar."],["cora","E não era do seu avô: o parceiro dele pediu pra guardar até o verão. A gente tem as provas na ficha."],["cliente","Guardar até o verão…"],["cliente","E por que meu pai guardou isso esses anos todos? Ele nunca me contou."],["bento","Essa parte ainda está em aberto. Toda investigação deixa uma pergunta."],["vo","Antes do petróleo, Dubai era muito mais do que areia."],["zeca","Vô… você já comeu tâmara?"],["vo","Por que você pergunta?"],["zeca","Nada não. Curiosidade."]]);
+  ov.remove(); $(".bg",d).style.backgroundPosition=""; $(".bg",d).style.animation=""; removeEventListener("resize",pos); }
+
+/* --- fim: caso resolvido + missao em casa --- */
+async function fim(){ capitulo("",""); musica("m_fim",.4); desenhaFicha(); abreFicha(true); await espera(600); $(".carimbao").classList.add("vis"); sfx("x_carimbo",1); await espera(calmo?300:2600); abreFicha(false);
+  const t=$("#fim"); t.innerHTML = `<h1 class="mao" style="font-size:52px;color:var(--mel2);margin:6px 0">Caso resolvido!</h1><p style="max-width:600px">Você investigou como um historiador: <b>observou</b>, fez uma <b>hipótese</b>, <b>testou</b> com provas e <b>concluiu</b>.</p>
+  <div class="folha"><h3>Sua missão em casa</h3><p>Todo mundo tem uma coisa guardada. Escolha um objeto antigo da sua casa e, com um adulto, preencha a ficha:</p><ol>${CAMPOS.filter(c=>c[0]!=="desenho").map(c=>`<li>${c[1]}</li>`).join("")}<li>Faça um desenho dele.</li></ol><p style="font-size:14px;opacity:.8">Pergunte para quem guardou: a resposta é uma fonte histórica, como a fala do mergulhador.</p><button class="botao sec" id="bCopia">Copiar a ficha em branco</button></div>
+  <div class="folha"><h3>Para os pais e professores</h3><p style="margin:0">O jogo trabalha objetos como fontes de memória e história (BNCC EF02HI04 e EF02HI05), o trabalho de outros tempos (EF03HI12) e mudanças e permanências (EF04HI01). Pegadas extras: ${Object.keys(E.perolas).length} de 3 pérolas e o Dom ${Object.keys(E.dons).length} de 2 vezes.</p></div>
+  <div class="folha"><h3>O que é verdade neste jogo</h3><ul><li>Na pesca de pérolas do Golfo, cada mergulhador (ghais) tinha um parceiro no barco (saib) que segurava a corda.</li><li>Para subir, o mergulhador puxava a corda e o saib o trazia de volta.</li><li>O prendedor de nariz podia ser de madeira, osso ou casco de tartaruga.</li><li>Um mergulho durava mais ou menos um minuto. A temporada grande ia do começo do verão a setembro.</li><li>O petróleo foi achado em Dubai em 1966. Os Emirados Árabes Unidos nasceram em 1971.</li><li>O Khamis, o mergulhador e o cliente são personagens inventados.</li></ul></div>
+  <img id="moeda" src="${IMG.moeda}" alt="moeda"><p>Na prateleira, uma moeda de prata começa a brilhar… <b style="color:var(--mel2)">Próxima coisa guardada.</b></p><button class="botao" id="bDeNovo" style="margin:10px 0 30px">Jogar de novo</button>`;
+  t.classList.add("vis");
+  $("#bCopia").onclick = async e => { const txt="FICHA DO OBJETO\n"+CAMPOS.filter(c=>c[0]!=="desenho").map(c=>c[1]+" ______").join("\n")+"\nDesenho: (faça no verso)"; try{ await navigator.clipboard.writeText(txt); e.target.textContent="Copiada!"; }catch(_){ e.target.textContent="Não deu para copiar aqui"; } };
+  $("#bDeNovo").onclick = () => { try{ localStorage.removeItem(CHAVE); }catch(e){} location.reload(); }; }
+
+/* ================= ROTEIRO ================= */
+const PASSOS = [abertura, chegada, noite, loja, gaveta, objeto, barco, kit, prova, fundo, no, amanhecer, ontemHoje, volta];
+async function roda(){ while(E.passo < PASSOS.length){ aoTocar=null; especial=null; limpaSobre(); await PASSOS[E.passo](); E.passo++; salva(); } await fim(); }
+
+/* ================= CAPA E MENU ================= */
+$("#capa").style.backgroundImage = `linear-gradient(#0002,#000c), url(${IMG.capa})`;
+const guardado = carrega(); if(guardado && guardado.passo>0) $("#bContinuar").style.display="";
+$("#bComecar").onclick = () => { audioOk(); E=novo(); salva(); $("#capa").classList.remove("vis"); roda(); };
+$("#bContinuar").onclick = () => { audioOk(); E=guardado; $("#capa").classList.remove("vis"); roda(); };
+$("#bSom").onclick = () => { somOn=!somOn; $("#ondas").style.display=somOn?"":"none"; if(!somOn){ cala(); if(musAtual) musAtual.a.pause(); if(amb) amb.pause(); } else { if(musAtual) musAtual.a.play().catch(()=>{}); if(amb) amb.play().catch(()=>{}); } };
+$("#bMenu").onclick = () => $("#menu").classList.add("vis");
+$("#mVolta").onclick = () => $("#menu").classList.remove("vis");
+$("#mRecomeca").onclick = () => { try{ localStorage.removeItem(CHAVE); }catch(e){} location.reload(); };
+$("#mPula").onclick = () => { E.passo=Math.min(E.passo+1, PASSOS.length); salva(); location.reload(); };
+desenhaFicha();
+window.JOGO = { E:()=>E, passo:()=>E.passo, ALVOS, V:()=>V, toca:(u,v)=>{ if(aoTocar){ const [x,y]=GL.uv2px(u,v); aoTocar(u,v,x,y); } }, uv2px:(u,v)=>GL.uv2px(u,v), lamp:(x,y)=>{ V.lamp=[x,y]; } };
+</script>
+</body>
+</html>
