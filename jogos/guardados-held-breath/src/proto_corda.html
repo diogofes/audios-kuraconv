@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>GUARDADOS · protótipo da corda</title>
+<style>
+@font-face{font-family:Baloo;src:url(__F_baloo700__) format("woff2");font-weight:700}
+@font-face{font-family:Baloo;src:url(__F_baloo800__) format("woff2");font-weight:800}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#061722;overflow:hidden;touch-action:none;font:700 18px/1.25 Baloo,system-ui,sans-serif;color:#fff}
+#fundo{position:fixed;inset:-40px;background-size:cover;background-position:center;filter:blur(26px) brightness(.55);transform:scale(1.1)}
+#gl,#cv{position:fixed;display:block}
+#hud{position:fixed;pointer-events:none}
+#msg{position:absolute;left:6%;right:6%;top:1.6%;background:#0007;border-radius:16px;padding:4px 10px;text-align:center;font-size:clamp(18px,2.6vh,26px);text-shadow:0 2px 8px #000c;transition:opacity .3s}
+#estrelas{position:absolute;right:3%;top:8.5%;font-size:clamp(16px,2.3vh,22px);background:#0008;border-radius:20px;padding:4px 12px}
+#bal{position:absolute;max-width:62%;background:#fff;color:#2a1a0c;border-radius:18px;padding:8px 14px;font-size:clamp(16px,2.3vh,21px);box-shadow:0 6px 20px #0006;opacity:0;transform:translate(-10%,0) scale(.8);transition:all .25s cubic-bezier(.3,1.6,.5,1)}
+#bal.vis{opacity:1;transform:translate(-10%,0) scale(1)}
+#bal:after{content:"";position:absolute;left:-14px;top:14px;border:8px solid transparent;border-right:10px solid #fff}
+#perf{position:fixed;left:6px;bottom:6px;font:12px monospace;color:#9fe;opacity:.7;pointer-events:none;white-space:pre}
+</style>
+</head>
+<body>
+<div id="fundo"></div>
+<canvas id="gl"></canvas><canvas id="cv"></canvas>
+<div id="hud"><div id="msg"></div><div id="estrelas">★ 0</div><div id="bal"></div></div>
+<div id="perf"></div>
+<script>
+"use strict";
+const IMG = __IMAGENS__, SND = __SONS__;
+const $ = s => document.querySelector(s);
+const W = 1080, H = 1935;                 // unidades da cena = pixels da imagem do mar
+const AGUA = 0.255 * H, FUNDO = 0.845 * H; // linha d'agua e chao
+const BORDA = {x: 0.50 * W, y: 0.188 * H};  // onde a corda passa pela borda do barco
+const PEDRAS = [{x:.30*W,y:.86*H,r:70},{x:.63*W,y:.885*H,r:60},{x:.80*W,y:.83*H,r:55},{x:.47*W,y:.79*H,r:46}];
+$("#fundo").style.backgroundImage = `url(${IMG.mar_v})`;
+
+/* ---------- enquadramento: cobre no celular em pe, contem no deitado/PC ---------- */
+let ESC = 1, OX = 0, OY = 0, VW = 0, VH = 0, PAL = {x:0,y:0,w:0,h:0}, DPR = 1, QUAL = 1;
+function layout(){
+  VW = innerWidth; VH = innerHeight; DPR = Math.min(devicePixelRatio || 1, QUAL > .7 ? 2 : 1.25);
+  const cobre = VW / VH < 0.66;
+  ESC = cobre ? Math.max(VW / W, VH / H) : VH / H;
+  OX = (VW - W * ESC) / 2; OY = (VH - H * ESC) / 2;
+  PAL = cobre ? {x:0,y:0,w:VW,h:VH} : {x:OX,y:0,w:W*ESC,h:VH};
+  for (const c of [gl.canvas, cv]) { Object.assign(c.style, {left:PAL.x+"px", top:PAL.y+"px", width:PAL.w+"px", height:PAL.h+"px"}); c.width = Math.round(PAL.w*DPR); c.height = Math.round(PAL.h*DPR); }
+  Object.assign($("#hud").style, {left:PAL.x+"px", top:PAL.y+"px", width:PAL.w+"px", height:PAL.h+"px"});
+}
+const s2p = (x, y) => [OX + x*ESC - PAL.x, OY + y*ESC - PAL.y];      // cena -> px do palco
+const p2s = (x, y) => [(x + PAL.x - OX)/ESC, (y + PAL.y - OY)/ESC];  // px do palco -> cena
+
+/* ---------- agua em WebGL ---------- */
+const glc = $("#gl"); const gl = glc.getContext("webgl", {antialias:false, premultipliedAlpha:false}) || null;
+const cv = $("#cv"), g = cv.getContext("2d");
+let prog, tex, uni = {};
+if (gl) {
+  const vs = `attribute vec2 p;varying vec2 v;void main(){v=p*.5+.5;v.y=1.-v.y;gl_Position=vec4(p,0,1);}`;
+  const fs = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 v;uniform sampler2D T;uniform float t,agua,onda,bob,q;uniform vec4 R; // R: recorte uv (x0,y0,x1,y1)
+  float caust(vec2 p,float t){vec2 i=p;float c=1.;for(int n=0;n<4;n++){float tt=t*(1.-3.5/float(n+1));i=p+vec2(cos(tt-i.x)+sin(tt+i.y),sin(tt-i.y)+cos(tt+i.x));c+=1./length(vec2(p.x/(sin(i.x+tt)/.005),p.y/(cos(i.y+tt)/.005)));}c/=4.;c=1.17-pow(c,1.4);return pow(abs(c),8.);}
+  void main(){vec2 u=vec2(mix(R.x,R.z,v.x),mix(R.y,R.w,v.y));u.y+=bob;
+    float sub=smoothstep(agua-.004,agua+.006,u.y);
+    float a=(.0016+onda*.004)*sub;
+    vec2 d=vec2(sin(u.y*55.+t*1.7)+.6*sin(u.y*23.-t*1.1+u.x*9.),cos(u.x*31.+t*1.3))*a;
+    // superficie ondulando
+    float lin=agua+sin(u.x*18.+t*2.)*(.0012+onda*.006);
+    vec3 c=texture2D(T,u+d).rgb;
+    float prof=clamp((u.y-agua)/(1.-agua),0.,1.)*sub;
+    c=mix(c,c*vec3(.55,.8,.95),prof*.35);
+    // raios de luz
+    vec2 o=vec2(.62,-.15);float ang=atan(u.x-o.x,u.y-o.y);
+    float raio=pow(.5+.5*sin(ang*38.+t*.35)*sin(ang*17.-t*.23),3.);
+    c+=vec3(.55,.85,1.)*raio*.16*sub*(1.-prof*.85);
+    // causticas no fundo
+    if(q>.5){vec2 cp=mod(u*vec2(2.2,1.3)*6.2831,6.2831)-250.;float k=clamp(caust(cp,t*.5+23.),0.,1.);c+=vec3(.55,.85,1.)*k*.45*smoothstep(.62,.84,u.y);}
+    // brilho na linha d'agua
+    c+=vec3(1.)*smoothstep(.004,0.,abs(u.y-lin))*.35;
+    gl_FragColor=vec4(c,1.);}`;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw gl.getShaderInfoLog(o); return o; };
+  prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog);
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+  const lp = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(lp); gl.vertexAttribPointer(lp, 2, gl.FLOAT, false, 0, 0);
+  for (const n of ["T","t","agua","onda","bob","q","R"]) uni[n] = gl.getUniformLocation(prog, n);
+  tex = gl.createTexture(); const im = new Image(); im.onload = () => { gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im); for (const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }; im.src = IMG.mar_v;
+}
+const fundoImg = new Image(); fundoImg.src = IMG.mar_v;   // sem WebGL: desenha a imagem parada
+const SPR = {}; for (const k of ["b_pensa","k_espera","k_puxa","k_viva","m_desce","m_coleta","m_puxa","m_sobe","z_aponta","z_aflito","z_viva","d_senta","d_pula","b_pensa"]) { SPR[k] = new Image(); SPR[k].src = IMG[k]; }
+
+/* ---------- som e vibracao ---------- */
+let AC = null; const ac = () => AC || (AC = new (window.AudioContext || window.webkitAudioContext)());
+function nota(f, dur=.18, tipo="sine", vol=.18){ try{ const a=ac(), o=a.createOscillator(), e=a.createGain(); o.type=tipo; o.frequency.value=f; e.gain.setValueAtTime(vol,a.currentTime); e.gain.exponentialRampToValueAtTime(.0001,a.currentTime+dur); o.connect(e).connect(a.destination); o.start(); o.stop(a.currentTime+dur); }catch(e){} }
+function sfx(n, v=.7){ if(!SND[n]) return; const a=new Audio(SND[n]); a.volume=v; a.play().catch(()=>{}); }
+const vibra = p => { try{ navigator.vibrate && navigator.vibrate(p); }catch(e){} };
+let amb = null; function ambiente(){ if(amb||!SND.x_ondas) return; amb=new Audio(SND.x_ondas); amb.loop=true; amb.volume=.35; amb.play().catch(()=>{}); }
+
+/* ---------- a corda: verlet com restricoes, elastica ---------- */
+const N = 34;
+const P = []; for (let i = 0; i < N; i++) P.push({x:BORDA.x, y:BORDA.y + i*4, px:BORDA.x, py:BORDA.y + i*4, m:i===N-1 ? .18 : 1, preso:false});
+let L = 140, tensao = 0, tensaoSuave = 0, mao = -1, dedo = null, bobY = 0, swayX = 0, onda = 0, tempo = 0;
+let enrosco = null; // {i, x, y, r}
+const mergulhador = {alvo:{x:.52*W, y:FUNDO-70}, estado:"espera"};
+function fisica(dt){
+  const ondaF = onda;
+  const ax = BORDA.x + swayX, ay = BORDA.y + bobY;
+  for (let i = 1; i < N; i++) {
+    const p = P[i]; if (p.preso) continue;
+    const agua = p.y > AGUA;
+    const amort = agua ? .965 : .995;
+    let vx = (p.x - p.px) * amort, vy = (p.y - p.py) * amort;
+    let gy = agua ? 520 : 1900;           // empuxo debaixo d'agua
+    let gx = agua ? Math.sin(tempo*.9 + p.y*.004) * 40 : 0; // correnteza leve
+    if (agua && ondaF > 0) gx += Math.sin(tempo*5 + p.y*.01) * 900 * ondaF * Math.max(0, 1 - (p.y-AGUA)/700);
+    p.px = p.x; p.py = p.y;
+    p.x += vx + gx*dt*dt; p.y += vy + gy*dt*dt;
+  }
+  // mergulhador: mola para o alvo quando esta trabalhando no fundo
+  const e = P[N-1];
+  if (mergulhador.estado === "coleta" || mergulhador.estado === "pedido") { e.x += (mergulhador.alvo.x - e.x) * .08; e.y += (mergulhador.alvo.y - e.y) * .08; }
+  if (mergulhador.estado === "desce") { e.y += 6; e.x += (mergulhador.alvo.x - e.x) * .02; }
+  if (mergulhador.estado === "sobe") { e.y -= 2.2; }
+  const r = L / (N - 1); let est = 0;
+  for (let it = 0; it < 16; it++) {
+    P[0].x = ax; P[0].y = ay;
+    for (let i = 0; i < N-1; i++) {
+      const a = P[i], b = P[i+1]; const dx = b.x-a.x, dy = b.y-a.y; const d = Math.hypot(dx, dy) || 1e-4;
+      if (d <= r) continue;                       // corda nao empurra, so estica
+      const k = .92;                              // elasticidade: nao corrige 100%
+      const df = (d - r) / d * k;
+      const wa = (i===0 || a.preso || i===mao) ? 0 : 1/a.m, wb = (b.preso || i+1===mao) ? 0 : 1/b.m; const ws = wa + wb || 1;
+      a.x += dx*df*wa/ws; a.y += dy*df*wa/ws; b.x -= dx*df*wb/ws; b.y -= dy*df*wb/ws;
+      if (it === 15) est += (d - r) / r;
+    }
+    if (mao > 0 && dedo) { P[mao].x = dedo.x; P[mao].y = dedo.y; }
+    for (const p of P) { if (p.preso) continue; if (p.y > FUNDO) p.y = FUNDO; for (const q of PEDRAS) { const dx=p.x-q.x, dy=p.y-q.y, d=Math.hypot(dx,dy); if (d < q.r) { p.x = q.x + dx/d*q.r; p.y = q.y + dy/d*q.r; } } }
+    if (enrosco) { const p = P[enrosco.i]; p.x = enrosco.x; p.y = enrosco.y; }
+  }
+  tensao = Math.max(0, est / (N-1)) * 40;
+  tensaoSuave += (tensao - tensaoSuave) * .2;
+}
+function puxaoDoMergulhador(){ // tranco que sobe pela corda
+  const e = P[N-1]; e.y += 60; e.py = e.y - 26;
+  for (let i = N-8; i < N-1; i++) P[i].py -= 8;
+}
+
+/* ---------- jogo: tres mergulhos ---------- */
+let fase = 0, est = "intro", janela = 0, estrelas = 0, erros = 0, ajuda = 0, histDedo = [], pedidoEm = 0, coletadas = 0;
+const MSG = t => { const m=$("#msg"); m.style.opacity=0; setTimeout(()=>{ m.textContent=t; m.style.opacity=1; }, 150); };
+function fala(txt, ms=2600, x=.6, y=.04){ const b=$("#bal"); const [px,py]=s2p(x*W, y*H+110); b.style.left=px+"px"; b.style.top=py+"px"; b.textContent=txt; b.classList.add("vis"); clearTimeout(fala.t); fala.t=setTimeout(()=>b.classList.remove("vis"), ms); }
+const ganha = n => { estrelas += n; $("#estrelas").textContent = "★ " + estrelas; nota(880,.15); setTimeout(()=>nota(1175,.2),120); };
+let khamis = "k_espera", dom = "d_senta", menino = "z_aponta";
+function mergulho(n){
+  fase = n; est = "desce"; mergulhador.estado = "desce"; coletadas = 0; erros = 0; ajuda = 0;
+  mergulhador.alvo = {x:(.42 + Math.random()*.2)*W, y:FUNDO - 70};
+  MSG(["Mergulho 1 · Confiança","Mergulho 2 · As ondas","Mergulho 3 · Não puxe!"][n-1]);
+  khamis = "k_espera";
+  if (n === 1) setTimeout(()=>fala("Segura a corda comigo. Quando ele der um puxão forte, puxa!", 3800), 600);
+  if (n === 2) setTimeout(()=>fala("Cuidado: a onda também mexe a corda.", 3200), 600);
+  if (n === 3) setTimeout(()=>fala("Último mergulho da temporada.", 2600), 600);
+}
+const agenda = [];
+const em = (s, f) => agenda.push({t: tempo + s, f});
+function eventosDoMergulho(){
+  // descida termina no fundo
+  if (est === "desce" && P[N-1].y > FUNDO - 120 && L > Math.hypot(mergulhador.alvo.x-BORDA.x, mergulhador.alvo.y-BORDA.y)*1.02) {
+    est = "coleta"; mergulhador.estado = "coleta"; MSG("Segura a corda e observa.");
+    const tPed = fase === 1 ? 7 : 9 + Math.random()*5;
+    if (fase === 2) { em(2.5 + Math.random()*1.5, ondaGrande); em(6 + Math.random()*1.5, ondaGrande); }
+    if (fase === 3) { em(3 + Math.random()*2, ondaGrande); }
+    em(tPed, pedido);
+  }
+  if (est === "desce") L = Math.min(L + 7, 2000);
+}
+function ondaGrande(){ if (est !== "coleta") return; onda = 1; sfx("x_ondas", .5); vibra(25); fala(["Onda!","Foi só a onda…","O barco balançou."][Math.floor(Math.random()*3)], 1800); }
+function pedido(){ if (est !== "coleta") return; est = "pedido"; mergulhador.estado = "pedido"; pedidoEm = tempo; puxaoDoMergulhador(); setTimeout(puxaoDoMergulhador, 260); sfx("x_corda", .9); vibra([140,60,140]); nota(110,.35,"triangle",.25);
+  if (fase === 1) MSG("Agora! Puxa a corda pra baixo!"); }
+function puxou(){
+  if (est === "coleta") { // cedo demais
+    erros++; vibra(15); nota(330,.12,"sine",.12); khamis = "k_espera";
+    fala(onda > .2 ? "Foi a onda, não ele. Espera o puxão de verdade." : "Calma! Ele ainda está lá embaixo.", 2600);
+    P[N-1].py += 10; return;
+  }
+  if (est === "pedido") {
+    const reac = tempo - pedidoEm;
+    if (fase === 3) { // enrosca!
+      est = "preso"; enrosco = achaEnrosco(); khamis = "k_puxa"; sfx("x_corda",.9); vibra([40,40,40,40,40]);
+      setTimeout(()=>{ fala("Para. Olha primeiro.", 2600); MSG("Ele não sobe! Segue a corda com o dedo até achar onde prendeu."); menino="z_aflito"; }, 900);
+      em(5, ()=>{ if (est==="preso") ajuda = 1; }); em(10, ()=>{ if (est==="preso") ajuda = 2; });
+      return;
+    }
+    est = "sobe"; mergulhador.estado = "sobe"; khamis = "k_puxa";
+    const n = 1 + (erros === 0 ? 1 : 0) + (reac < (fase===1?3:3.5) ? 1 : 0); ganha(n);
+    MSG("Isso! Puxa, mão depois de mão!"); vibra(40); nota(523,.15); setTimeout(()=>nota(659,.15),110);
+  }
+}
+function achaEnrosco(){ // o ponto da corda mais perto de uma pedra prende nela
+  let mel = null; for (let i = Math.floor(N*.55); i < N-2; i++) for (const q of PEDRAS) { const d = Math.hypot(P[i].x-q.x, P[i].y-q.y) - q.r; if (!mel || d < mel.d) mel = {d, i, q}; }
+  const q = mel.q, ang = Math.atan2(P[mel.i].y-q.y, P[mel.i].x-q.x);
+  return {i: mel.i, x: q.x + Math.cos(ang)*q.r, y: q.y + Math.sin(ang)*q.r, r: q.r, q};
+}
+function subiu(){
+  est = "fim"; mergulhador.estado = "espera"; khamis = "k_viva"; menino = "z_viva"; dom = "d_pula"; sfx("x_respira",.9); vibra(100);
+  [523,659,784,1047].forEach((f,i)=>setTimeout(()=>nota(f,.25),i*110));
+  MSG(fase < 3 ? "Ele subiu! " + "★".repeat(Math.min(3, estrelas)) : "A gente conseguiu!");
+  setTimeout(()=>{ menino="z_aponta"; dom="d_senta"; if (fase < 3) { L = 140; for (const p of P) { p.x = BORDA.x; p.y = BORDA.y; p.px = p.x; p.py = p.y; } mergulho(fase+1); } else MSG("Fim do protótipo · ★ " + estrelas); }, 3200);
+}
+
+/* ---------- toque ---------- */
+function perto(x, y){ let mel=-1, md=1e9; for (let i=2;i<N;i++){ const [px,py]=s2p(P[i].x,P[i].y); const d=Math.hypot(px-x,py-y); if(d<md){md=d;mel=i;} } return md < Math.max(55, 70*ESC/0.45) ? mel : -1; }
+cv.addEventListener("pointerdown", e => { ac(); ambiente(); cv.setPointerCapture(e.pointerId); const i = perto(e.offsetX, e.offsetY); histDedo = [{t:performance.now(), y:e.offsetY}];
+  if (i > 0) { mao = i; const [sx,sy] = p2s(e.offsetX, e.offsetY); dedo = {x:sx, y:sy}; vibra(15); nota(196,.08,"triangle",.1); }
+  else if (est === "intro") { mergulho(1); } });
+cv.addEventListener("pointermove", e => { if (mao < 0) return; const [sx,sy] = p2s(e.offsetX, e.offsetY); const ant = dedo; dedo = {x:sx, y:sy};
+  histDedo.push({t:performance.now(), y:e.offsetY}); while (histDedo.length && performance.now()-histDedo[0].t > 450) histDedo.shift();
+  const dy = histDedo.length ? e.offsetY - histDedo[0].y : 0;
+  if (est === "preso" && enrosco && mao >= enrosco.i - 3 && mao <= enrosco.i + 3) { // tirar a volta da pedra
+    const d = Math.hypot(sx - enrosco.q.x, sy - enrosco.q.y); if (d > enrosco.r * 1.9) { enrosco = null; est = "pedido"; fase = 3.5; sfx("x_acha",.8); vibra(60); fala("Soltou! Agora puxa todo mundo junto!", 2600); MSG("Agora puxa!"); menino="z_aponta"; ajuda=0; ganha(erros===0?2:1); }
+  }
+  if (est === "sobe" && ant && sy > ant.y) { L = Math.max(60, L - (sy - ant.y) * 1.15); if (Math.random() < .25) nota(150 + Math.random()*40, .05, "triangle", .06); }
+  if (dy > Math.max(60, 0.07*PAL.h) && (est === "coleta" || est === "pedido")) { histDedo = []; if (fase === 3.5) { fase = 3; est = "sobe"; mergulhador.estado="sobe"; khamis="k_puxa"; MSG("Mão depois de mão!"); } else puxou(); }
+});
+const solta = () => { mao = -1; dedo = null; if (est === "sobe") khamis = "k_espera"; };
+cv.addEventListener("pointerup", solta); cv.addEventListener("pointercancel", solta);
+
+/* ---------- desenho ---------- */
+const bolhas = [], poeira = []; for (let i=0;i<70;i++) poeira.push({x:Math.random()*W, y:AGUA+Math.random()*(FUNDO-AGUA), z:.4+Math.random()*.9, f:Math.random()*6});
+function sprite(k, x, y, alt, ancora=1, girar=0, flip=false){ const im = SPR[k]; if (!im || !im.complete || !im.naturalWidth) return; const h = alt*ESC, w = h * im.naturalWidth/im.naturalHeight; const [px,py] = s2p(x,y); g.save(); g.translate(px*DPR, py*DPR); g.rotate(girar); if (flip) g.scale(-1,1); g.drawImage(im, -w/2*DPR, -h*ancora*DPR, w*DPR, h*DPR); g.restore(); }
+function desenha(){
+  const t0 = performance.now();
+  if (gl && tex) {
+    gl.viewport(0,0,gl.canvas.width,gl.canvas.height);
+    const x0=(PAL.x-OX)/(W*ESC), y0=(PAL.y-OY)/(H*ESC), x1=(PAL.x+PAL.w-OX)/(W*ESC), y1=(PAL.y+PAL.h-OY)/(H*ESC);
+    gl.uniform4f(uni.R, x0,y0,x1,y1); gl.uniform1f(uni.t, tempo); gl.uniform1f(uni.agua, AGUA/H); gl.uniform1f(uni.onda, onda); gl.uniform1f(uni.bob, -bobY/H); gl.uniform1f(uni.q, QUAL > .7 ? 1 : 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,cv.width,cv.height);
+  if (!gl && fundoImg.complete) { const [a,b] = s2p(0,0); g.drawImage(fundoImg, a*DPR, b*DPR, W*ESC*DPR, H*ESC*DPR); }
+  // poeira em suspensao (paralaxe pelo balanco)
+  for (const p of poeira) { p.y += Math.sin(tempo*.6+p.f)*.15; p.x += Math.cos(tempo*.4+p.f)*.12*p.z; const [px,py]=s2p(p.x, p.y + bobY*p.z*.6); g.fillStyle=`rgba(220,245,255,${.18*p.z})`; g.beginPath(); g.arc(px*DPR,py*DPR,(1+p.z*1.6)*DPR*ESC*2.2,0,7); g.fill(); }
+  // tripulacao no barco
+  sprite(dom, .14*W, .19*H + bobY, 140); sprite("b_pensa", .235*W, .196*H + bobY, 250); sprite(menino, .325*W, .195*H + bobY, 225); sprite(khamis, .44*W, .193*H + bobY, 300, 1, 0, khamis==="k_puxa");
+  // corda
+  const pts = P.map(p => s2p(p.x, p.y)); const [kx,ky] = s2p(.475*W, .12*H + bobY);
+  const larg = Math.max(3, 13*ESC) * DPR * (1 - Math.min(.35, tensaoSuave*.04));
+  g.lineCap = "round"; g.lineJoin = "round";
+  const caminho = () => { g.beginPath(); g.moveTo(kx*DPR, ky*DPR); for (const [x,y] of pts) g.lineTo(x*DPR, y*DPR); };
+  caminho(); g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = larg + 4*DPR; g.stroke();
+  const tens = Math.min(1, tensaoSuave * .12);
+  caminho(); g.strokeStyle = `rgb(${190+tens*50|0},${160-tens*30|0},${100-tens*40|0})`; g.lineWidth = larg; g.stroke();
+  caminho(); g.setLineDash([larg*.9, larg*1.1]); g.lineDashOffset = -L*.4; g.strokeStyle = "rgba(255,240,200,.45)"; g.lineWidth = larg*.35; g.stroke(); g.setLineDash([]);
+  // brilho de ajuda no pedido (fase 1) e no enrosco
+  if ((est === "pedido" && fase === 1 && tempo - pedidoEm > .4) || (est === "pedido" && tempo - pedidoEm > 4)) { caminho(); g.strokeStyle = `rgba(255,216,150,${.35+.3*Math.sin(tempo*8)})`; g.lineWidth = larg*2.2; g.stroke(); }
+  if (enrosco && ajuda) { const [ex,ey] = s2p(enrosco.x, enrosco.y); g.strokeStyle = "#fff"; g.setLineDash([8*DPR,8*DPR]); g.lineWidth = 3*DPR; g.beginPath(); g.arc(ex*DPR, ey*DPR, (60+10*Math.sin(tempo*5))*ESC*DPR*1.6, 0, 7); g.stroke(); g.setLineDash([]); if (ajuda>1){ g.fillStyle="#fff"; g.font=`800 ${18*DPR}px Baloo`; g.textAlign="center"; g.fillText("puxa a volta pra fora da pedra ↖", ex*DPR, (ey-60*ESC*2)*DPR); } }
+  // mergulhador na ponta
+  const e = P[N-1], ant = P[N-4]; const ang = Math.max(-.6, Math.min(.6, Math.atan2(ant.x-e.x, e.y-ant.y)));
+  const k = {desce:"m_desce", coleta:"m_coleta", pedido:"m_puxa", sobe:"m_sobe", espera:"m_sobe"}[mergulhador.estado] || "m_sobe";
+  if (k === "m_desce") sprite(k, e.x, e.y, 300, .45, 0); else if (k === "m_coleta") sprite(k, e.x+10, e.y, 230, .6); else sprite(k, e.x, e.y, 320, .5, -ang*.7);
+  // bolhas
+  if (Math.random() < (est==="pedido"?.5:.12) && e.y > AGUA+40) bolhas.push({x:e.x+(Math.random()-.5)*30, y:e.y-40, r:4+Math.random()*9, f:Math.random()*6});
+  for (let i = bolhas.length-1; i >= 0; i--) { const b = bolhas[i]; b.y -= 3 + b.r*.25; b.x += Math.sin(tempo*4+b.f)*1.2; if (b.y < AGUA) { bolhas.splice(i,1); continue; } const [px,py]=s2p(b.x,b.y); g.strokeStyle="rgba(230,250,255,.75)"; g.lineWidth=1.4*DPR; g.beginPath(); g.arc(px*DPR,py*DPR,b.r*ESC*DPR*1.6,0,7); g.stroke(); g.fillStyle="rgba(255,255,255,.5)"; g.beginPath(); g.arc((px-b.r*ESC*.6)*DPR,(py-b.r*ESC*.6)*DPR,b.r*ESC*DPR*.4,0,7); g.fill(); }
+  // dedo
+  if (mao > 0) { const [px,py] = s2p(P[mao].x, P[mao].y); g.fillStyle="rgba(255,255,255,.25)"; g.beginPath(); g.arc(px*DPR,py*DPR,30*DPR,0,7); g.fill(); }
+  // dica inicial
+  if (est === "intro") { g.fillStyle="#fff"; g.textAlign="center"; g.font=`800 ${22*DPR}px Baloo`; const [px,py]=s2p(W/2, H*.52); g.fillText("Toca para começar", px*DPR, py*DPR); }
+  PERF.desenho += performance.now() - t0;
+}
+
+/* ---------- laco principal com passo fixo e qualidade adaptativa ---------- */
+const PERF = {quadros:0, fisica:0, desenho:0, t0:performance.now(), fps:0, msQuadro:0, pior:0}; window.PERF = PERF;
+let ult = performance.now(), acum = 0;
+function quadro(agora){
+  const dtq = Math.min(100, agora - ult); ult = agora; acum += dtq; PERF.pior = Math.max(PERF.pior, dtq);
+  const tf = performance.now(); let passos = 0;
+  while (acum >= 1000/60 && passos < 4) { const dt = 1/60; tempo += dt;
+    bobY = Math.sin(tempo*1.1)*6 + Math.sin(tempo*2.3)*onda*22; swayX = Math.sin(tempo*1.7)*onda*36; onda = Math.max(0, onda - dt*.35);
+    for (let i = agenda.length-1; i >= 0; i--) if (tempo >= agenda[i].t) { const f = agenda[i].f; agenda.splice(i,1); f(); }
+    eventosDoMergulho(); fisica(dt);
+    if (est === "sobe" && P[N-1].y < AGUA + 60) subiu();
+    acum -= 1000/60; passos++; }
+  PERF.fisica += performance.now() - tf;
+  desenha(); PERF.quadros++;
+  if (agora - PERF.t0 > 2000) { PERF.fps = PERF.quadros*1000/(agora-PERF.t0); PERF.msQuadro=(PERF.fisica+PERF.desenho)/PERF.quadros; PERF.msFis=PERF.fisica/PERF.quadros; PERF.msDes=PERF.desenho/PERF.quadros;
+    if (PERF.fps < 40 && QUAL > .5) { QUAL = .5; layout(); }  // celular fraco: sem causticas, resolucao menor
+    $("#perf").textContent = `${PERF.fps.toFixed(0)} fps · física ${PERF.msFis.toFixed(2)} ms · desenho ${PERF.msDes.toFixed(2)} ms · q ${QUAL}${gl?"":" · sem WebGL"}`;
+    PERF.quadros=0; PERF.fisica=0; PERF.desenho=0; PERF.t0=agora; PERF.ultimo = {fps:PERF.fps, ms:PERF.msQuadro, fis:PERF.msFis, des:PERF.msDes, q:QUAL}; }
+  requestAnimationFrame(quadro);
+}
+addEventListener("resize", layout); layout(); MSG("Você é o saib: segura a corda do mergulhador."); requestAnimationFrame(quadro);
+window.PROTO = { est:()=>est, fase:()=>fase, estrelas:()=>estrelas, tensao:()=>tensao, corda:()=>P.map(p=>s2p(p.x,p.y)), enrosco:()=>enrosco && s2p(enrosco.x,enrosco.y), pedra:()=>enrosco && s2p(enrosco.q.x,enrosco.q.y), mergulho, pedido:()=>pedido(), escala:()=>ESC };
+</script>
+</body>
+</html>

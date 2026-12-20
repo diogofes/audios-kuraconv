@@ -58,3 +58,23 @@ python3 src/recorta.py && python3 src/monta_cenas.py && python3 src/prepara.py &
 python3 src/monta2.py
 node src/robo2.js 390 844 cel
 ```
+
+## Protótipo 3D da corda (v3)
+
+Cena 3D de verdade (three.js) em um único HTML offline: `dist3/proto3d.html` (cerca de 2,5 MB).
+
+- **Modelos**: feitos 100% local no Blender 4.0, por script, sem nenhum serviço pago:
+  `blender -b --factory-startup -P src/blender/monta_3d.py -- build/glb`.
+  Saem 3 arquivos: barco.glb (dhow), personagens.glb (Khamis, Mergulhador, Bento, Zeca e Dom, com juntas nomeadas) e fundo.glb (pedras, ostras, algas e corais).
+  As cores ficam nos vértices: 1 material só, poucas chamadas de desenho.
+- **Motor**: `src/three_entry.js` gera `build/three.iife.js` com o esbuild (three 0.187, só as classes usadas).
+- **Montagem**: `python3 src/monta_proto3d.py`.
+- **Teste**: `node src/proto3d_robo.js 390 844 cel` joga os 3 mergulhos e mede o desempenho com a CPU a 1x, 4x e 6x.
+- **O que tem na cena**:
+  - mar com ondas (o barco balança com as mesmas ondas) e superfície vista por cima e por baixo;
+  - neblina por profundidade, cáusticas no fundo, raios de luz, bolhas e partículas;
+  - corda 3D com física verlet, e um brilho que sobe pela corda quando o mergulhador dá o sinal;
+  - câmera que segue o mergulho;
+  - animação procedural das juntas;
+  - o mergulhador recolhe ostras.
+- `src/proto_corda.html` é o protótipo 2,5D anterior, guardado só para comparar.
