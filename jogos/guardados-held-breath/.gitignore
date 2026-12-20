@@ -1,0 +1,6 @@
+# brutos grandes (refazer com os job ids do LEIA.md)
+gen/
+refs/
+build/debug/
+build/cut/
+dist/pasta/
