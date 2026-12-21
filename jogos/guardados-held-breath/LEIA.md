@@ -85,7 +85,7 @@ Os bonecos feitos por código (`monta_3d.py`) foram reprovados: ficam longe do n
 O caminho escolhido é gerar os modelos a partir das próprias fichas, de graça, no computador do Diogo (precisa de placa de vídeo), e depois tratar aqui.
 
 1. **Entradas** (já recortadas em `build/fichas3d/`): frente e costas do Zeca e do Bento, lado e costas do Dom.
-   Para Khamis e mergulhador, a melhor entrada são as imagens de corpo inteiro em pose A, braços afastados do corpo, que já foram geradas e pagas no Higgsfield (jobs 66c1cdee, e98466a2, 548ddac9, c8e10c97, 026608e3).
+   Para Khamis e mergulhador, a melhor entrada são as imagens de corpo inteiro em pose A, braços afastados do corpo, que já foram geradas e pagas no Higgsfield (jobs 66c1cdee, e98466a2, 548ddac9, c8e10c97, 026608e3). Já foram baixadas e estão recortadas sem fundo em `build/fichas3d/*_recorte.png`; as originais ficam fora do git.
 2. **Imagem para 3D** no computador do Diogo. Duas opções:
    - **TRELLIS (Microsoft, licença MIT):** só roda com NVIDIA de 16 GB ou mais; é a mais segura para uso comercial.
    - **Hunyuan3D-2 / 2mv (Tencent):** a forma roda com 6 GB de vídeo e também em Mac; a pintura precisa de NVIDIA e 16 GB. A licença proíbe usar ou distribuir os modelos gerados na União Europeia, no Reino Unido e na Coreia do Sul, e exige pedir licença à Tencent acima de 1 milhão de usuários por mês.
