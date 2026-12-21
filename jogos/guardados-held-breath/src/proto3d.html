@@ -186,19 +186,19 @@ function sombra(pai, pos, r) {
 }
 
 async function montaCena() {
-  const [gb, gp, gf] = await Promise.all([carrega("barco"), carrega("personagens"), carrega("fundo")]);
+  const [gb, gp, gf] = await Promise.all([carrega("barco"), GLB.personagens ? carrega("personagens") : null, carrega("fundo")]);
   prepara(gb.scene); barco.add(gb.scene);
   ANC0 = gb.scene.getObjectByName("ancora_corda").position.clone();
-  prepara(gp.scene);
+  if (gp) prepara(gp.scene);
   const pos = n => gb.scene.getObjectByName("pos_" + n).position;
   for (const nome of ["Khamis", "Mergulhador", "Bento", "Zeca", "Dom"]) {
-    let r = gp.scene.getObjectByName(nome);
+    let r = gp ? gp.scene.getObjectByName(nome) : null;
     if (GLB["p_" + nome]) { const gi = await carrega("p_" + nome); prepara(gi.scene); r = new THREE.Group(); r.name = nome + "_raiz"; r.add(gi.scene); }
     raizes[nome] = r; r.position.set(0, 0, 0); juntas[nome] = juntasDe(r, nome);
     if (nome === "Mergulhador") { cena.add(r); mergRaiz = r; }
     else { barco.add(r); r.position.copy(pos(nome.toLowerCase())); sombra(barco, r.position, nome === "Dom" ? .4 : .32); }
   }
-  raizes.Khamis.rotation.y = .35; raizes.Bento.rotation.y = .25; raizes.Zeca.rotation.y = .15; raizes.Dom.rotation.y = -.5;
+  raizes.Khamis.rotation.y = .35; raizes.Bento.rotation.y = .25; raizes.Zeca.rotation.y = .15; raizes.Dom.rotation.y = GLB.p_Dom ? -1.2 : -.5;   // o Dom feito da ficha de perfil fica de lado, olhando a corda
   // corda curta entre as maos do Khamis e a roldana
   cordaMao = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 1, 8, 1), MATCORDA);
   { const c = new Float32Array(cordaMao.geometry.attributes.position.count * 3).fill(0); for (let i = 0; i < c.length; i += 3) c.set([.62, .47, .28], i); cordaMao.geometry.setAttribute("color", new THREE.BufferAttribute(c, 3)); }
@@ -343,11 +343,17 @@ function posesDoConves(dt) {
   else { a = { bracoD: [-1.5 + .1 * sn(t * 3), 0, -.3], antebracoD: [-.05, 0, 0], bracoE: [-.15, 0, .15], cabeca: [.18, .15, 0], tronco: [.12, 0, 0] }; raizes.Zeca.position.y = barcoPos("zeca").y + Math.max(0, sn(t * 2.2)) * .03; }
   aplica(ze, a, k);
   const dj = juntas.Dom, dr = raizes.Dom;
+  dr.position.y = barcoPos("dom").y + (humor.dom === "viva" ? Math.abs(sn(t * 7)) * .28 : 0);
+  if (dj.ossos.length) {   // Dom com esqueleto (modelo a partir da ficha)
+    const v = humor.dom === "viva", pf = p => v ? sn(t * 14 + (p[1] === "E" ? 0 : 1.5)) * .4 : 0;
+    aplica(dj, { cabeca: [humor.dom === "fareja" ? .55 : v ? -.2 : .1 + .05 * sn(t * .9), 0, (humor.dom === "atento" ? .22 : 0) * sn(t * .35)],
+      rabo: [0, sn(t * (v ? 16 : 6)) * (v ? .7 : .35), 0], pataFE: [pf("FE"), 0, 0], pataFD: [pf("FD"), 0, 0], pataTE: [pf("TE"), 0, 0], pataTD: [pf("TD"), 0, 0] }, v ? 1 : k);
+  } else {
   if (dj.rabo) dj.rabo.rotation.y = sn(t * (humor.dom === "viva" ? 16 : 6)) * (humor.dom === "viva" ? .7 : .35);
   if (dj.cabeca) { dj.cabeca.rotation.x += ((humor.dom === "fareja" ? .55 : humor.dom === "viva" ? -.2 : .1 + .05 * sn(t * .9)) - dj.cabeca.rotation.x) * k; dj.cabeca.rotation.z = (humor.dom === "atento" ? .22 : 0) * sn(t * .35); }
   for (const s of ["E", "D"]) if (dj["orelha" + s]) dj["orelha" + s].rotation.z = (s === "E" ? 1 : -1) * (humor.dom === "viva" ? .5 + .3 * sn(t * 12) : .05);
-  dr.position.y = barcoPos("dom").y + (humor.dom === "viva" ? Math.abs(sn(t * 7)) * .28 : 0);
   for (const p of ["FE", "FD", "TE", "TD"]) if (dj["pata" + p]) dj["pata" + p].rotation.x = humor.dom === "viva" ? sn(t * 14 + (p[1] === "E" ? 0 : 1.5)) * .4 : 0;
+  }
   // corda curta entre as maos do Khamis e a roldana
   const h1 = maoMundo(kh, "E"), h2 = maoMundo(kh, "D"); const mh = h1.add(h2).multiplyScalar(.5);
   barco.worldToLocal(mh); const b = ANC0.clone(); tmp.subVectors(b, mh); const len = tmp.length();

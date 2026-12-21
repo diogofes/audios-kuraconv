@@ -1,7 +1,7 @@
 """Monta a textura (atlas) de um personagem a partir da imagem recortada, sem IA e sem custo.
 Metade esquerda: a frente (a propria imagem). Metade direita: as costas, sintetizadas a partir da frente
 (corpo espelhado; parte de tras da cabeca com a cor do cabelo/bone/pano; nuca com cor de pele).
-uso: python3 prepara_textura.py recorte.png atlas.png [humano|lado]
+uso: python3 prepara_textura.py recorte.png atlas.png [humano|lado] [limpa]
      lado = imagem de perfil (Dom): as costas sao a frente espelhada, sem tratar a cabeca.
 Gera tambem atlas.json com o retangulo de cada metade e o recorte da silhueta (para mapear UV no Blender)."""
 import sys, json
@@ -10,6 +10,7 @@ from PIL import Image, ImageFilter
 
 ent, sai = sys.argv[1], sys.argv[2]
 tipo = sys.argv[3] if len(sys.argv) > 3 else "humano"
+limpa = len(sys.argv) > 4 and sys.argv[4] == "limpa"    # tira das costas detalhes pequenos do peito (colar, botao)
 im = Image.open(ent).convert("RGBA")
 im = im.crop(im.getbbox())
 L = 1024
@@ -19,6 +20,16 @@ quad = Image.new("RGBA", (L, L), (0, 0, 0, 0)); ox, oy = (L - im.width) // 2, (L
 quad.paste(im, (ox, oy))
 a = np.asarray(quad).astype(np.float32) / 255
 rgb, al = a[..., :3], a[..., 3]
+# fundo branco preso dentro da silhueta (entre as pernas, por exemplo): o recorte por inundacao nao alcanca.
+# Manchas grandes quase brancas e sem cor viram transparentes.
+from scipy import ndimage
+branco = (rgb.min(-1) > .9) & (rgb.max(-1) - rgb.min(-1) < .06) & (al > .5)
+rot, n = ndimage.label(branco)
+if n:
+    tam = ndimage.sum(branco, rot, range(1, n + 1))
+    grandes = np.isin(rot, 1 + np.where(tam > 150)[0])
+    al = np.where(grandes, 0.0, al).astype(np.float32)
+    print("fundo preso removido:", int(grandes.sum()), "px")
 
 def preenche(rgb, al):
     """push-pull: espalha a cor da silhueta para fora, para a borda da malha nao pegar fundo"""
@@ -34,7 +45,10 @@ def preenche(rgb, al):
         k = np.clip(w, 0, 1)[..., None]; cor = (c / np.maximum(w, 1e-6)[..., None]) * k + cor * (1 - k)
     return cor
 
-frente = preenche(rgb, al)
+# tira o halo claro da borda do recorte (sobra do fundo branco): encolhe a mascara 3 px antes de espalhar a cor
+al_er = np.asarray(Image.fromarray((al * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(7))).astype(np.float32) / 255
+al_er = np.where(al_er > .9, 1.0, 0.0).astype(np.float32)
+frente = preenche(rgb, al_er)
 costas = frente[:, ::-1].copy()      # corpo: o mesmo pano/pele, espelhado (visto de tras)
 alc = al[:, ::-1]
 if tipo == "humano":
@@ -55,9 +69,24 @@ if tipo == "humano":
         # variacao leve para nao ficar chapado
         ruido = (np.sin(np.arange(L) * .37 + y * .21) * .025)[:, None]
         costas[y, m] = np.clip(cor + ruido[m], 0, 1)
+    if limpa:   # do pescoco ate 62% da altura: mediana larga apaga colar/botao/cordao e mantem as grandes areas de cor
+        y0, y1 = pescoco, topo + int(H * .62)
+        reg = Image.fromarray((costas[y0:y1] * 255).astype(np.uint8)).filter(ImageFilter.MedianFilter(45))
+        costas[y0:y1] = np.where(alc[y0:y1, :, None] > .5, np.asarray(reg).astype(np.float32) / 255, costas[y0:y1])
     costas = np.asarray(Image.fromarray((costas * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(.8))).astype(np.float32) / 255
 atlas = np.concatenate([frente, costas], axis=1)
 Image.fromarray((np.clip(atlas, 0, 1) * 255).astype(np.uint8)).save(sai, quality=90)
 bb = [ox / L, oy / L, (ox + im.width) / L, (oy + im.height) / L]          # silhueta dentro de cada metade
-json.dump({"bbox": bb, "tipo": tipo}, open(sai.rsplit(".", 1)[0] + ".json", "w"))
+# silhueta linha a linha (trechos [u0, u1] de cada linha), para casar parte com parte no Blender
+linhas = []
+for y in range(oy, oy + im.height):
+    m = al[y] > .5; tr = []; x = 0
+    while x < L:
+        if m[x]:
+            x0 = x
+            while x < L and m[x]: x += 1
+            tr.append([round(x0 / L, 5), round(x / L, 5)])
+        else: x += 1
+    linhas.append(tr)
+json.dump({"bbox": bb, "tipo": tipo, "linhas": linhas}, open(sai.rsplit(".", 1)[0] + ".json", "w"))
 print("ATLAS", sai, "bbox", [round(x, 3) for x in bb])

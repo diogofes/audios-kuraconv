@@ -79,16 +79,56 @@ Cena 3D de verdade (three.js) em um único HTML offline: `dist3/proto3d.html` (c
   - o mergulhador recolhe ostras.
 - `src/proto_corda.html` é o protótipo 2,5D anterior, guardado só para comparar.
 
-## Personagens 3D a partir das fichas (em andamento)
+## Personagens 3D a partir das fichas
 
-Os bonecos feitos por código (`monta_3d.py`) foram reprovados: ficam longe do nível das fichas.
-O caminho escolhido é gerar os modelos a partir das próprias fichas, de graça, no computador do Diogo (precisa de placa de vídeo), e depois tratar aqui.
+Os bonecos feitos por código (`monta_3d.py`) foram reprovados porque ficavam longe do nível das fichas.
+Agora cada modelo é gerado a partir da própria ficha, de graça, **aqui mesmo, só com CPU** (não precisa do computador do Diogo nem de placa de vídeo).
 
-1. **Entradas** (já recortadas em `build/fichas3d/`): frente e costas do Zeca e do Bento, lado e costas do Dom.
-   Para Khamis e mergulhador, a melhor entrada são as imagens de corpo inteiro em pose A, braços afastados do corpo, que já foram geradas e pagas no Higgsfield (jobs 66c1cdee, e98466a2, 548ddac9, c8e10c97, 026608e3). Já foram baixadas e estão recortadas sem fundo em `build/fichas3d/*_recorte.png`; as originais ficam fora do git.
-2. **Imagem para 3D** no computador do Diogo. Duas opções:
-   - **TRELLIS (Microsoft, licença MIT):** só roda com NVIDIA de 16 GB ou mais; é a mais segura para uso comercial.
-   - **Hunyuan3D-2 / 2mv (Tencent):** a forma roda com 6 GB de vídeo e também em Mac; a pintura precisa de NVIDIA e 16 GB. A licença proíbe usar ou distribuir os modelos gerados na União Europeia, no Reino Unido e na Coreia do Sul, e exige pedir licença à Tencent acima de 1 milhão de usuários por mês.
-3. **Tratamento aqui:** `blender -b --factory-startup -P src/blender/pos_personagem.py -- entrada.glb saida.glb Zeca 1.18`.
-   Ajusta escala e pés no chão, reduz a malha para celular, cria o esqueleto com os nomes que o jogo anima e calcula os pesos automaticamente.
-   Testado com um boneco provisório: todos os vértices ficaram com peso, e as poses de braços pra cima, puxar e ajoelhar funcionaram no three.js.
+1. **Entrada:** recortes sem fundo em `build/fichas3d/*_recorte.png`.
+   - Khamis, mergulhador, Bento e Zeca: imagem de corpo inteiro em pose A.
+   - Dom: imagem de perfil.
+   - As imagens já tinham sido geradas e pagas no Higgsfield (jobs 66c1cdee, e98466a2, 548ddac9, c8e10c97, 026608e3). As originais ficam fora do git.
+2. **Textura:** `python3 src/ia3d/prepara_textura.py recorte.png build/ia3d/nome_atlas.jpg humano|lado [limpa]`.
+   - A metade esquerda é a frente, tirada da própria imagem.
+   - A metade direita são as costas: o corpo espelhado, e a parte de trás da cabeça pintada com a cor do cabelo, boné ou pano.
+   - `limpa` apaga das costas os detalhes pequenos do peito, como o colar com o fitaam e o botão. Usado no mergulhador e no Khamis.
+   - Para evitar sujeira na textura:
+     - a borda do recorte é encolhida 3 px, para não sobrar halo branco;
+     - manchas brancas presas dentro da silhueta (entre as pernas do Dom, por exemplo) são retiradas.
+   - Também grava, linha a linha, os trechos da silhueta da imagem.
+3. **Forma 3D:** `python src/ia3d/gera_forma.py recorte.png forma.glb 20 384 mini-turbo`.
+   - Usa o Hunyuan3D-2mini da Tencent na CPU, com a decodificação FlashVDM. Leva de 7 a 8 minutos por personagem; sem FlashVDM eram 30.
+   - Ambiente: `/opt/h3d/venv` com Python 3.11, torch CPU, transformers 4.46.3, diffusers 0.31.0 e huggingface_hub 0.36.2. Versões mais novas quebram o carregamento.
+   - A malha bruta também é salva, antes de qualquer limpeza.
+4. **Tratamento:** `blender -b --factory-startup -P src/blender/pos_personagem.py -- forma.glb saida.glb Nome altura 10000 giro atlas.jpg`.
+   - Limpa a malha:
+     - tira os pedaços soltos menores que 12% do corpo (cascas e farelos que a IA deixa em volta);
+     - acerta a escala, põe os pés no chão e reduz para 10 mil triângulos (9 mil no Dom).
+   - Projeta a textura:
+     - casa a silhueta da malha com a silhueta da imagem, parte por parte e linha a linha (braço com braço, tronco com tronco), em vez de projetar reto;
+     - corrige as faces que ficariam esticadas entre duas partes.
+   - Monta o esqueleto:
+     - humanos têm 15 ossos; ombro, cotovelo e mão saem da silhueta (a axila é onde o braço se separa do tronco) e o pescoço é a linha mais estreita acima dos ombros;
+     - o Dom tem corpo, cabeça, rabo e 4 patas.
+   - Calcula os pesos:
+     - por calor, com tudo ampliado 10 vezes (o calor do Blender falha em malhas pequenas);
+     - se falhar, numa cópia fechada por voxel, transferindo depois para a malha real;
+     - vértices que sobram sem peso herdam do vizinho.
+   - Depois, para o celular: `gltf-transform quantize` (KHR_mesh_quantization, lido direto pelo three.js), que deixa cada modelo 30% menor.
+5. **No jogo:** `monta_proto3d.py` embute os `build/glb/p_Nome.glb` e deixa de fora os bonecos antigos quando os 5 existem.
+   - A pose é composta sobre o repouso de cada osso.
+   - O Dom fica de lado, que é o ângulo em que a textura de perfil funciona.
+
+**O que ainda não está perfeito:**
+- O rosto do Dom visto bem de frente fica borrado.
+- Os cachos do Zeca e a lateral do cabelo do Bento ficam picotados.
+- As costas são sintetizadas, não desenhadas.
+
+O caminho para chegar à qualidade final é um artista retocar a textura e a malha a partir destes modelos, ou usar uma ficha de costas e de frente para o Dom.
+
+**Licença do Hunyuan3D-2 (Tencent Hunyuan 3D 2.0 Community License):**
+- Não vale na União Europeia, no Reino Unido nem na Coreia do Sul.
+- Acima de 1 milhão de usuários por mês, é preciso pedir licença à Tencent.
+- A Tencent não reivindica os modelos gerados.
+
+Antes de lançar o jogo nesses lugares, troque por TRELLIS (licença MIT; precisa de NVIDIA) ou por modelagem feita à mão.

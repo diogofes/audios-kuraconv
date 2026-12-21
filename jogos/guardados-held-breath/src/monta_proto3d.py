@@ -7,6 +7,8 @@ B = R / "build"
 uri = lambda p, m: f"data:{m};base64," + base64.b64encode(p.read_bytes()).decode()
 h = (R / "src" / "proto3d.html").read_text(encoding="utf-8")
 glb = {p.stem: uri(p, "model/gltf-binary") for p in (B / "glb").glob("*.glb")}
+# com os 5 modelos feitos a partir das fichas, os bonecos antigos nao entram no arquivo
+if all(f"p_{n}" in glb for n in ["Khamis", "Mergulhador", "Bento", "Zeca", "Dom"]): glb.pop("personagens", None)
 sons = {n: uri(B / "som" / f"{n}.mp3", "audio/mpeg") for n in ["x_ondas", "x_corda", "x_acha", "x_respira"]}
 h = h.replace("__GLB__", json.dumps(glb)).replace("__SONS__", json.dumps(sons))
 for k, f in {"baloo700": "baloo-2-latin-700-normal", "baloo800": "baloo-2-latin-800-normal"}.items():
