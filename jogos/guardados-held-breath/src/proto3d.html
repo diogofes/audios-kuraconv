@@ -166,8 +166,18 @@ const carrega = n => new Promise((ok, erro) => new GLTFLoader().parse(buf(GLB[n]
 const barco = new THREE.Group(); cena.add(barco);
 const PEDRAS = [], OSTRAS = [];
 let ANC0 = V3(), juntas = {}, raizes = {}, mergRaiz = null, cordaMao = null, ostraInst = null;
-function prepara(o) { o.traverse(m => { if (m.isMesh) { m.material = MAT; m.frustumCulled = true; } }); return o; }
-function juntasDe(raiz, nome) { const j = { raiz }; raiz.traverse(o => { if (o.name.startsWith(nome + "_")) j[o.name.slice(nome.length + 1)] = o; }); return j; }
+function prepara(o) { o.traverse(m => { if (m.isMesh) {
+  if (m.material && m.material.map) { const mp = m.material.map; mp.colorSpace = THREE.SRGBColorSpace; m.material = aguaMat(new THREE.MeshStandardMaterial({ map: mp, roughness: .62, metalness: 0 })); }
+  else m.material = MAT;
+  m.frustumCulled = !m.isSkinnedMesh; } }); return o; }
+// juntas: nos do Blender (personagens antigos) ou ossos de um esqueleto (personagens vindos das fichas)
+const QI = new THREE.Quaternion();
+function juntasDe(raiz, nome) {
+  const j = { raiz, ossos: [] }; raiz.updateMatrixWorld(true); const rq = raiz.getWorldQuaternion(new THREE.Quaternion()).invert();
+  raiz.traverse(o => { if (o.name.startsWith(nome + "_")) { const n = o.name.slice(nome.length + 1); j[n] = o;
+    if (o.isBone) { o.userData.restW = rq.clone().multiply(o.getWorldQuaternion(new THREE.Quaternion())); o.userData.cur = new THREE.Euler(); o.userData.R = new THREE.Quaternion(); j.ossos.push(o); } } });
+  return j;
+}
 function sombra(pai, pos, r) {
   const m = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
     vertexShader: `varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
@@ -182,7 +192,9 @@ async function montaCena() {
   prepara(gp.scene);
   const pos = n => gb.scene.getObjectByName("pos_" + n).position;
   for (const nome of ["Khamis", "Mergulhador", "Bento", "Zeca", "Dom"]) {
-    const r = gp.scene.getObjectByName(nome); raizes[nome] = r; r.position.set(0, 0, 0); juntas[nome] = juntasDe(r, nome);
+    let r = gp.scene.getObjectByName(nome);
+    if (GLB["p_" + nome]) { const gi = await carrega("p_" + nome); prepara(gi.scene); r = new THREE.Group(); r.name = nome + "_raiz"; r.add(gi.scene); }
+    raizes[nome] = r; r.position.set(0, 0, 0); juntas[nome] = juntasDe(r, nome);
     if (nome === "Mergulhador") { cena.add(r); mergRaiz = r; }
     else { barco.add(r); r.position.copy(pos(nome.toLowerCase())); sombra(barco, r.position, nome === "Dom" ? .4 : .32); }
   }
@@ -300,7 +312,16 @@ function desenhaCorda() {
 
 /* ================= poses dos personagens (animacao procedural nas juntas do Blender) ================= */
 const JS = ["quadril", "tronco", "cabeca", "bracoE", "antebracoE", "bracoD", "antebracoD", "coxaE", "pernaE", "coxaD", "pernaD"];
-function aplica(j, alvo, k) { for (const n of JS) { const o = j[n]; if (!o) continue; const a = alvo[n] || [0, 0, 0]; o.rotation.x += (a[0] - o.rotation.x) * k; o.rotation.y += ((a[1] || 0) - o.rotation.y) * k; o.rotation.z += ((a[2] || 0) - o.rotation.z) * k; } }
+function aplica(j, alvo, k) {
+  if (j.ossos && j.ossos.length) {   // esqueleto: a pose (no referencial do personagem) e composta sobre a pose de repouso de cada osso
+    for (const b of j.ossos) { const n = b.name.slice(b.name.indexOf("_") + 1), a = alvo[n] || [0, 0, 0], c = b.userData.cur;
+      c.x += (a[0] - c.x) * k; c.y += ((a[1] || 0) - c.y) * k; c.z += ((a[2] || 0) - c.z) * k;
+      const loc = new THREE.Quaternion().setFromEuler(c), pai = b.parent && b.parent.isBone && b.parent.userData.R ? b.parent : null;
+      b.userData.R.copy(pai ? pai.userData.R : QI).multiply(loc);
+      const W = b.userData.R.clone().multiply(b.userData.restW), PW = pai ? pai.userData.R.clone().multiply(pai.userData.restW) : new THREE.Quaternion();
+      b.quaternion.copy(PW.invert().multiply(W)); }
+    return; }
+  for (const n of JS) { const o = j[n]; if (!o) continue; const a = alvo[n] || [0, 0, 0]; o.rotation.x += (a[0] - o.rotation.x) * k; o.rotation.y += ((a[1] || 0) - o.rotation.y) * k; o.rotation.z += ((a[2] || 0) - o.rotation.z) * k; } }
 let humor = { khamis: "segura", bento: "pensa", zeca: "aponta", dom: "atento" };
 function posesDoConves(dt) {
   const t = tempo, k = 1 - Math.exp(-dt * 9), sn = Math.sin;
@@ -328,13 +349,14 @@ function posesDoConves(dt) {
   dr.position.y = barcoPos("dom").y + (humor.dom === "viva" ? Math.abs(sn(t * 7)) * .28 : 0);
   for (const p of ["FE", "FD", "TE", "TD"]) if (dj["pata" + p]) dj["pata" + p].rotation.x = humor.dom === "viva" ? sn(t * 14 + (p[1] === "E" ? 0 : 1.5)) * .4 : 0;
   // corda curta entre as maos do Khamis e a roldana
-  const h1 = kh.antebracoE.localToWorld(V3(0, -.37, 0)), h2 = kh.antebracoD.localToWorld(V3(0, -.37, 0)); const mh = h1.add(h2).multiplyScalar(.5);
+  const h1 = maoMundo(kh, "E"), h2 = maoMundo(kh, "D"); const mh = h1.add(h2).multiplyScalar(.5);
   barco.worldToLocal(mh); const b = ANC0.clone(); tmp.subVectors(b, mh); const len = tmp.length();
   cordaMao.position.copy(mh).addScaledVector(tmp, .5); cordaMao.scale.set(1, len, 1); cordaMao.quaternion.setFromUnitVectors(V3(0, 1, 0), tmp.normalize());
 }
 const barcoPosCache = {};
 function barcoPos(n) { return barcoPosCache[n] || (barcoPosCache[n] = barco.children[0].getObjectByName("pos_" + n).position.clone()); }
-function cabecaMerg() { return juntas.Mergulhador.cabeca ? juntas.Mergulhador.cabeca.localToWorld(V3(0, .2, .05)) : P[N - 1].p.clone(); }
+function maoMundo(j, s) { return j["mao" + s] ? j["mao" + s].getWorldPosition(V3()) : j["antebraco" + s].localToWorld(V3(0, -.37, 0)); }
+function cabecaMerg() { const c = juntas.Mergulhador.cabeca; if (c && c.isBone) return c.localToWorld(V3(0, .25, 0)); return juntas.Mergulhador.cabeca ? juntas.Mergulhador.cabeca.localToWorld(V3(0, .2, .05)) : P[N - 1].p.clone(); }
 function poseMerg(dt) {
   const t = tempo, sn = Math.sin, k = 1 - Math.exp(-dt * 7), e = P[N - 1].p, j = juntas.Mergulhador;
   const ajoelha = merg.estado === "coleta" || merg.estado === "pedido";

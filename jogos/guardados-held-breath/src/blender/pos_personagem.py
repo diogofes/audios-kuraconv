@@ -14,6 +14,7 @@ a = sys.argv[sys.argv.index("--") + 1:]
 ENTRADA, SAIDA, NOME, ALT = a[0], a[1], a[2], float(a[3])
 TRIS = int(a[4]) if len(a) > 4 else 16000
 GIRO = float(a[5]) if len(a) > 5 else 0.0
+ATLAS = a[6] if len(a) > 6 else None          # textura montada por src/ia3d/prepara_textura.py (projetada de frente)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
@@ -68,6 +69,27 @@ if tris > TRIS:
     d = corpo.modifiers.new("reduz", "DECIMATE"); d.ratio = TRIS / tris; d.use_collapse_triangulate = True
     bpy.ops.object.modifier_apply(modifier="reduz")
 for p in me.polygons: p.use_smooth = True
+
+# ---------------------------------------------------------------- 3b. textura: projeta a imagem da ficha (frente) e as costas sintetizadas
+if ATLAS:
+    import json, os
+    bb = json.load(open(ATLAS.rsplit(".", 1)[0] + ".json"))["bbox"]
+    xs = [v.co.x for v in me.vertices]; zs = [v.co.z for v in me.vertices]
+    x0, x1, z0, z1 = min(xs), max(xs), min(zs), max(zs)
+    uv = me.uv_layers.new(name="UVMap"); me.uv_layers.active = uv
+    for p in me.polygons:
+        frente = p.normal.y < 0                       # -Y do Blender = lado que olha para a camera da ficha
+        for li in p.loop_indices:
+            co = me.vertices[me.loops[li].vertex_index].co
+            u = bb[0] + (co.x - x0) / (x1 - x0) * (bb[2] - bb[0])
+            v = bb[1] + (z1 - co.z) / (z1 - z0) * (bb[3] - bb[1])
+            uv.data[li].uv = ((u * .5) if frente else (.5 + (1 - u) * .5), 1 - v)
+    mat = bpy.data.materials.new(NOME + "_pele"); mat.use_nodes = True
+    bsdf = mat.node_tree.nodes["Principled BSDF"]; bsdf.inputs["Roughness"].default_value = .62
+    tx = mat.node_tree.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(os.path.abspath(ATLAS)); tx.interpolation = "Linear"
+    mat.node_tree.links.new(tx.outputs["Color"], bsdf.inputs["Base Color"])
+    me.materials.clear(); me.materials.append(mat)
+    print("TEXTURA projetada de", ATLAS)
 
 # ---------------------------------------------------------------- 4. acha as juntas pela propria malha
 H = ALT
